@@ -148,6 +148,8 @@ const buildFeedQuery = async (userId) => {
   if (!user) throw new ApiError(404, "User not found");
 
   const blocked = user.blockedUsers || [];
+  const inactiveUsers = await User.find({ isActive: false }).distinct("_id");
+  const excludeFounders = [...blocked, ...inactiveUsers];
                                                             
   const seen = await Video.find({ notInterested: userId }).distinct("_id");
 
@@ -162,7 +164,7 @@ const buildFeedQuery = async (userId) => {
       ],
     },
     { _id: { $nin: seen } },
-    { founderId: { $nin: blocked } },
+    { founderId: { $nin: excludeFounders } },
   ];
 
                                                                            
@@ -282,18 +284,21 @@ const getFeed = async (investorId, { cursor, limit = FEED_PAGE_SIZE } = {}) => {
             { $unset: ["_founderArr", "prefMatch"] },
           ]);
 
-          const safeFields = ["_id", "name", "avatar", "companyName", "industry", "isVerified"];
-          boostedVideos = boostedVideos.map((v) => ({
-            ...v,
-            founderId: v.founderId
-              ? Object.fromEntries(safeFields.map((f) => [f, v.founderId[f]]))
-              : v.founderId,
-          }));
+          const safeFields = ["_id", "name", "username", "avatar", "companyName", "industry", "role", "isVerified"];
+          boostedVideos = boostedVideos
+            .map((v) => ({
+              ...v,
+              founderId: (v.founderId && v.founderId._id)
+                ? Object.fromEntries(safeFields.map((f) => [f, v.founderId[f]]))
+                : null,
+            }))
+            .filter((v) => v.founderId && v.founderId._id && v.founderId.name);
         } else {
           boostedVideos = await Video.find(boostedQuery)
             .sort({ createdAt: -1, _id: -1 })
-            .populate("founderId", "name avatar companyName industry isVerified")
+            .populate("founderId", "name username avatar companyName industry role isVerified")
             .lean();
+          boostedVideos = boostedVideos.filter((v) => v.founderId && v.founderId._id && v.founderId.name);
         }
 
         if (boostedVideos.length > 0) {
@@ -418,20 +423,23 @@ const getFeed = async (investorId, { cursor, limit = FEED_PAGE_SIZE } = {}) => {
       ]);
 
                                                                        
-      const safeFields = ["_id", "name", "avatar", "companyName", "industry", "isVerified"];
-      videos = videos.map((v) => ({
-        ...v,
-        founderId: v.founderId
-          ? Object.fromEntries(safeFields.map((f) => [f, v.founderId[f]]))
-          : v.founderId,
-      }));
+      const safeFields = ["_id", "name", "username", "avatar", "companyName", "industry", "role", "isVerified"];
+      videos = videos
+        .map((v) => ({
+          ...v,
+          founderId: (v.founderId && v.founderId._id)
+            ? Object.fromEntries(safeFields.map((f) => [f, v.founderId[f]]))
+            : null,
+        }))
+        .filter((v) => v.founderId && v.founderId._id && v.founderId.name);
     } else {
                                                 
       videos = await Video.find(baseQuery)
         .sort({ isBoosted: -1, createdAt: -1, _id: -1 })
         .limit(normalLimit + 1)
-        .populate("founderId", "name avatar companyName industry isVerified")
+        .populate("founderId", "name username avatar companyName industry role isVerified")
         .lean();
+      videos = videos.filter((v) => v.founderId && v.founderId._id && v.founderId.name);
     }
   } else {
     videos = [];

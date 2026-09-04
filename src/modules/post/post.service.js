@@ -1,5 +1,6 @@
 const mongoose = require("mongoose");
 const Post = require("./post.model");
+const User = require("../user/user.model");
 const ApiError = require("../../utils/ApiError");
 const cloudinary = require("../../config/cloudinary");
 const { cleanText } = require("../../utils/profanityFilter");
@@ -116,7 +117,8 @@ const createPost = async (userId, files, body, userRole) => {
                                                                          
 
 const getFeed = async (userId, { cursor, limit = 20 }) => {
-  const query = { isDeleted: false };
+  const activeUsers = await User.find({ isActive: true }).distinct("_id");
+  const query = { isDeleted: false, authorId: { $in: activeUsers } };
   if (cursor) query._id = { $lt: cursor };
 
   const posts = await Post.find(query)
@@ -125,7 +127,10 @@ const getFeed = async (userId, { cursor, limit = 20 }) => {
     .populate("authorId", "name username avatar role companyName isVerified")
     .lean();
 
-  const enriched = enrichPosts(posts, userId);
+  const validPosts = posts.filter(
+    (p) => p.authorId && p.authorId._id && p.authorId.name,
+  );
+  const enriched = enrichPosts(validPosts, userId);
 
   return {
     posts: enriched,

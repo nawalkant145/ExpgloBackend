@@ -1,5 +1,6 @@
 const User = require("./user.model");
 const Video = require("../video/video.model");
+const Post = require("../post/post.model");
 const ProfileView = require("../profileView/profileView.model");
 const ApiError = require("../../utils/ApiError");
 const path = require("path");
@@ -545,6 +546,14 @@ const deleteAccount = async (userId) => {
     isActive: false,
     refreshToken: undefined,
   });
+  await Video.updateMany(
+    { founderId: userId },
+    { status: "deleted", deletedAt: new Date() }
+  );
+  await Post.updateMany(
+    { authorId: userId },
+    { isDeleted: true }
+  );
 };
 
                                
