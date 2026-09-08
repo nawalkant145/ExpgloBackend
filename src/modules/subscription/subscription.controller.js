@@ -8,8 +8,17 @@ const mine = asyncHandler(async (req, res) => {
 });
 
 const createOrder = asyncHandler(async (req, res) => {
-  const result = await subscriptionService.createOrder(req.user._id);
+  const result = await subscriptionService.createOrder(req.user._id, {
+    planId: req.body?.planId,
+  });
   res.status(201).json(new ApiResponse(201, result, "Subscription order"));
+});
+
+const createAddonOrder = asyncHandler(async (req, res) => {
+  const result = await subscriptionService.createAddonOrder(req.user._id, {
+    addonId: req.body?.addonId,
+  });
+  res.status(201).json(new ApiResponse(201, result, "Addon order created"));
 });
 
 const verifyPayment = asyncHandler(async (req, res) => {
@@ -19,7 +28,7 @@ const verifyPayment = asyncHandler(async (req, res) => {
     razorpayPaymentId: req.body.razorpay_payment_id,
     razorpaySignature: req.body.razorpay_signature,
   });
-  res.json(new ApiResponse(200, { subscription: sub }, "Pro activated"));
+  res.json(new ApiResponse(200, { subscription: sub }, "Subscription/Addon activated"));
 });
 
 const cancel = asyncHandler(async (req, res) => {
@@ -27,4 +36,4 @@ const cancel = asyncHandler(async (req, res) => {
   res.json(new ApiResponse(200, { subscription }, "Subscription cancelled"));
 });
 
-module.exports = { mine, createOrder, verifyPayment, cancel };
+module.exports = { mine, createOrder, createAddonOrder, verifyPayment, cancel };

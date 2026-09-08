@@ -4,20 +4,20 @@
 const BOOST_TIERS = {
   mini: {
     id: "mini",
-    name: "Mini Boost",
-    price: 499,       
-    durationHours: 24,
+    name: "Pitch Boost (7 Days)",
+    price: 499,
+    durationHours: 24 * 7,
   },
   pro: {
     id: "pro",
-    name: "Pro Boost",
-    price: 1499,
+    name: "Pro Boost (7 Days)",
+    price: 499,
     durationHours: 24 * 7,
   },
   mega: {
     id: "mega",
-    name: "Mega Boost",
-    price: 4999,
+    name: "Mega Boost (30 Days)",
+    price: 1999,
     durationHours: 24 * 30,
   },
 };

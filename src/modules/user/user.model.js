@@ -193,8 +193,22 @@ const userSchema = new mongoose.Schema(
     },
 
                                 
+    meetingSchedulerUrl: { type: String, default: "" },
+    teamMembers: [
+      {
+        name: { type: String, default: "" },
+        role: { type: String, default: "" },
+        email: { type: String, default: "" },
+        avatar: { type: String, default: "" },
+      },
+    ],
+
     subscription: {
-      plan: { type: String, enum: ["free", "pro"], default: "free" },
+      plan: {
+        type: String,
+        enum: ["free", "launchpad", "growth", "scale", "elite", "pro"],
+        default: "free",
+      },
       status: {
         type: String,
         enum: ["inactive", "active", "expired", "cancelled"],
@@ -202,8 +216,14 @@ const userSchema = new mongoose.Schema(
       },
       startedAt: { type: Date },
       expiresAt: { type: Date },
+      addons: {
+        capTableUnlocked: { type: Boolean, default: false },
+        pitchBoostUntil: { type: Date, default: null },
+      },
     },
-                                               
+    pitchRequestsUsedThisMonth: { type: Number, default: 0 },
+    investorContactsUsedThisMonth: { type: Number, default: 0 },
+    conciergeIntrosUsedThisMonth: { type: Number, default: 0 },
     freeChatsUsedThisMonth: { type: Number, default: 0 },
     chatQuotaResetAt: { type: Date },
 
@@ -282,6 +302,7 @@ userSchema.methods.toSafeJSON = function () {
   obj.isPhoneVerified = obj.phoneVerified;
   obj.isIdentityVerified = obj.identityVerified;
   obj.verificationLevel = this.verificationLevel || 0;
+  obj.badgeInfo = this.getBadgeInfo();
 
   return obj;
 };
@@ -365,13 +386,51 @@ userSchema.methods.isSuspended = function () {
 
                                                                     
 userSchema.methods.isProActive = function () {
-  return !!(
+  const activeStatus =
     this.subscription &&
-    this.subscription.plan === "pro" &&
     this.subscription.status === "active" &&
     this.subscription.expiresAt &&
-    this.subscription.expiresAt > new Date()
+    new Date(this.subscription.expiresAt) > new Date();
+
+  if (!activeStatus) return false;
+  return ["growth", "scale", "elite", "pro"].includes(this.subscription.plan);
+};
+
+userSchema.methods.getBadgeInfo = function () {
+  const isPaid = this.isProActive();
+  const isVerified = Boolean(
+    this.isVerified ||
+      this.verifiedBadge ||
+      this.kycStatus === "approved" ||
+      this.documents?.status === "approved"
   );
+  const plan = this.subscription?.plan || "launchpad";
+
+  const isElitePlan = isPaid && plan === "elite";
+  const isGoldenFounder = isPaid && ["growth", "scale", "elite"].includes(plan);
+  const isVerifiedStartup = isVerified;
+  const isEliteCrown = isElitePlan && isVerified;
+
+  let badgeType = "standard";
+  if (isEliteCrown) {
+    badgeType = "elite_crown";
+  } else if (isGoldenFounder && isVerifiedStartup) {
+    badgeType = "golden_verified";
+  } else if (isGoldenFounder) {
+    badgeType = "golden";
+  } else if (isVerifiedStartup) {
+    badgeType = "verified";
+  }
+
+  return {
+    badgeType,
+    isGoldenFounder,
+    isVerifiedStartup,
+    isEliteCrown,
+    hasGoldAccent: isGoldenFounder,
+    hasGreenTick: isVerifiedStartup,
+    hasCrown: isEliteCrown,
+  };
 };
 
 userSchema.pre("validate", function (next) {

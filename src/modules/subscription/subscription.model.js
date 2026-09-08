@@ -10,7 +10,9 @@ const subscriptionSchema = new mongoose.Schema(
       required: true,
       index: true,
     },
-    planId: { type: String, required: true },                              
+    planId: { type: String, required: true },
+    itemType: { type: String, enum: ["subscription", "addon"], default: "subscription" },
+    addonId: { type: String, default: "" },
     amount: { type: Number, required: true },       
     durationDays: { type: Number, required: true },
 

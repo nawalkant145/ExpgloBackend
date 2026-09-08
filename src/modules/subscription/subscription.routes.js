@@ -7,6 +7,7 @@ router.use(authenticate);
 
 router.get("/me", c.mine);
 router.post("/order", c.createOrder);
+router.post("/addon-order", c.createAddonOrder);
 router.post("/:id/verify", c.verifyPayment);
 router.post("/cancel", c.cancel);
 
