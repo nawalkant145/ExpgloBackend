@@ -3,6 +3,31 @@ const ApiResponse = require("../../utils/ApiResponse");
 const ApiError = require("../../utils/ApiError");
 const eventService = require("./event.service");
 
+const getPasses = asyncHandler(async (req, res) => {
+  const participantType = req.query.participantType || req.user?.role || "";
+  const passes = eventService.getPassConfig(participantType);
+  res.json(new ApiResponse(200, { passes }, "Registration passes fetched successfully"));
+});
+
+const createRegistrationOrder = asyncHandler(async (req, res) => {
+  const result = await eventService.createRegistrationOrder(
+    req.params.id,
+    req.body,
+    req.user || null
+  );
+  res.json(new ApiResponse(200, result, "Registration order created successfully"));
+});
+
+const verifyRegistrationPayment = asyncHandler(async (req, res) => {
+  const result = await eventService.verifyAndFulfillRegistration(req.body);
+  res.json(new ApiResponse(200, result, "Registration payment verified and confirmed"));
+});
+
+const getRegistrationDetails = asyncHandler(async (req, res) => {
+  const result = await eventService.getRegistrationById(req.params.registrationId);
+  res.json(new ApiResponse(200, result, "Registration details fetched successfully"));
+});
+
 const getUpcomingEvents = asyncHandler(async (req, res) => {
   const userId = req.user?._id || null;
   const result = await eventService.getUpcomingEvents(userId, req.query);
@@ -16,12 +41,11 @@ const getEventById = asyncHandler(async (req, res) => {
 });
 
 const registerForEvent = asyncHandler(async (req, res) => {
-  const userId = req.user._id;
-  const result = await eventService.registerForEvent(req.params.id, userId);
-  res.json(new ApiResponse(200, result, "Event registration successful"));
+  const result = await eventService.registerForEvent(req.params.id, req.user || null, req.body);
+  res.json(new ApiResponse(200, result, "Event registration order created successfully"));
 });
 
-                    
+// Admin Controllers
 const createEvent = asyncHandler(async (req, res) => {
   const event = await eventService.createEvent(req.user._id, req.body);
   res.json(new ApiResponse(201, { event }, "Event created successfully"));
@@ -48,6 +72,10 @@ const getEventRegistrations = asyncHandler(async (req, res) => {
 });
 
 module.exports = {
+  getPasses,
+  createRegistrationOrder,
+  verifyRegistrationPayment,
+  getRegistrationDetails,
   getUpcomingEvents,
   getEventById,
   registerForEvent,
