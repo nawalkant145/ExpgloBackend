@@ -374,11 +374,28 @@ const handleWebhook = async (rawBody, signatureHeader) => {
   if (eventType === "payment.captured" || eventType === "order.paid") {
     const paymentEntity = payload.payload?.payment?.entity;
     if (paymentEntity && paymentEntity.order_id) {
-      await fulfillSuccessfulPayment(paymentEntity.order_id, paymentEntity.id, paymentEntity.method || "Razorpay Webhook");
+      const EventRegistration = require("../event/eventRegistration.model");
+      const eventRegistration = await EventRegistration.findOne({ orderId: paymentEntity.order_id });
+      if (eventRegistration) {
+        const eventService = require("../event/event.service");
+        await eventService.verifyAndFulfillRegistration({
+          razorpay_order_id: paymentEntity.order_id,
+          razorpay_payment_id: paymentEntity.id,
+          razorpay_signature: "WEBHOOK_FULFILLED",
+          registrationId: eventRegistration._id,
+        });
+      } else {
+        await fulfillSuccessfulPayment(paymentEntity.order_id, paymentEntity.id, paymentEntity.method || "Razorpay Webhook");
+      }
     }
   } else if (eventType === "payment.failed") {
     const paymentEntity = payload.payload?.payment?.entity;
     if (paymentEntity && paymentEntity.order_id) {
+      const EventRegistration = require("../event/eventRegistration.model");
+      await EventRegistration.updateOne(
+        { orderId: paymentEntity.order_id, paymentStatus: { $ne: "paid" } },
+        { paymentStatus: "failed", registrationStatus: "cancelled" }
+      );
       await Payment.updateOne(
         { razorpayOrderId: paymentEntity.order_id, status: { $ne: "captured" } },
         { status: "failed" }
