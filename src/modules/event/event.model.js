@@ -1,5 +1,24 @@
 const mongoose = require("mongoose");
 
+const registrationPassSchema = new mongoose.Schema(
+  {
+    name: { type: String, required: true, trim: true },
+    price: { type: Number, required: true, min: 0 },
+    description: { type: String, default: "" },
+    badge: { type: String, default: "" },
+    badgeType: {
+      type: String,
+      enum: ["popular", "standard", "vip", "custom"],
+      default: "standard",
+    },
+    recommended: { type: Boolean, default: false },
+    features: [{ type: String }],
+    isActive: { type: Boolean, default: true },
+    displayOrder: { type: Number, default: 0 },
+  },
+  { _id: true, timestamps: true }
+);
+
 const eventSchema = new mongoose.Schema(
   {
     title: { type: String, required: true, trim: true, index: true },
@@ -16,6 +35,7 @@ const eventSchema = new mongoose.Schema(
     bannerUrl: { type: String, default: "" },
     capacity: { type: Number, default: 0 },                 
     registeredCount: { type: Number, default: 0 },
+    registrationPasses: [registrationPassSchema],
     status: {
       type: String,
       enum: ["draft", "published", "completed", "cancelled"],

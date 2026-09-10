@@ -39,8 +39,8 @@ const eventRegistrationSchema = new mongoose.Schema(
     },
     selectedPass: {
       type: String,
-      enum: ["pitch_performer", "attendee", "investor"],
       required: true,
+      trim: true,
       index: true,
     },
     amount: {

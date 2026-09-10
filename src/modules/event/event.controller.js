@@ -5,7 +5,8 @@ const eventService = require("./event.service");
 
 const getPasses = asyncHandler(async (req, res) => {
   const participantType = req.query.participantType || req.user?.role || "";
-  const passes = eventService.getPassConfig(participantType);
+  const eventId = req.query.eventId || req.query.id || "";
+  const passes = await eventService.getPassConfig(eventId, participantType);
   res.json(new ApiResponse(200, { passes }, "Registration passes fetched successfully"));
 });
 

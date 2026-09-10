@@ -7,76 +7,165 @@ const { generateEventRegistrationEmailHtml } = require("./eventEmail.template");
 const { isValidEmail, isValidPhone, normalizePhone } = require("../auth/auth.validation");
 const ApiError = require("../../utils/ApiError");
 
-// Official Event Registration Passes Definition & Server-Authoritative Pricing
-const PASS_CONFIG = {
-  pitch_performer: {
-    id: "pitch_performer",
-    title: "Pitch Performer",
+// Default Event Registration Passes (Used as fallback for legacy events)
+const DEFAULT_PASSES = [
+  {
+    _id: "pitch_performer",
+    name: "Pitch Performer",
     price: 999,
-    amountInSubunits: 99900,
     description: "Pitch your startup live to verified investors.",
-    benefits: [
+    badge: "🔥 MOST POPULAR",
+    badgeType: "popular",
+    recommended: false,
+    features: [
       "Live 5-min pitch slot on stage / virtual room",
       "Featured pitch deck distribution to attending investors",
       "Direct 1-on-1 Q&A & instant feedback session",
     ],
-    badge: "🔥 MOST POPULAR",
-    recommendedFor: "founder",
+    isActive: true,
+    displayOrder: 1,
   },
-  attendee: {
-    id: "attendee",
-    title: "Attendee Pass",
+  {
+    _id: "attendee",
+    name: "Attendee Pass",
     price: 499,
-    amountInSubunits: 49900,
     description: "Attend & network with founders & investors.",
-    benefits: [
+    badge: "Standard",
+    badgeType: "standard",
+    recommended: false,
+    features: [
       "Access to attend all live sessions",
       "General event networking & chat room",
       "Access to event replays & deck archives",
     ],
-    badge: "Standard",
-    recommendedFor: "all",
+    isActive: true,
+    displayOrder: 2,
   },
-  investor: {
-    id: "investor",
-    title: "Investor Pass",
+  {
+    _id: "investor",
+    name: "Investor Pass",
     price: 1999,
-    amountInSubunits: 199900,
     description: "VIP networking lounge & exclusive investor access.",
-    benefits: [
+    badge: "👑 VIP ACCESS",
+    badgeType: "vip",
+    recommended: false,
+    features: [
       "VIP investor networking lounge & direct founder intros",
       "Early access to pre-event deal book & pitch decks",
       "Direct 1-on-1 private meeting scheduling",
     ],
-    badge: "👑 VIP ACCESS",
-    recommendedFor: "investor",
+    isActive: true,
+    displayOrder: 3,
   },
-};
+];
 
 /**
- * Returns available event registration passes with recommended role highlights
+ * Resolves event registration passes from DB or defaults, formatted with metadata
  */
-const getPassConfig = (participantType = "") => {
+const resolveEventPasses = (event, participantType = "") => {
   const normRole = (participantType || "").toLowerCase().trim();
-  
-  return Object.values(PASS_CONFIG).map((pass) => {
-    let isRecommended = false;
-    let note = "";
 
-    if (normRole === "founder") {
-      if (pass.id === "pitch_performer") isRecommended = true;
-      if (pass.id === "investor") note = "Intended for investors. VIP access included.";
-    } else if (normRole === "investor") {
-      if (pass.id === "investor") isRecommended = true;
-      if (pass.id === "pitch_performer") note = "Intended for founders pitching live on stage.";
+  let rawPasses = [];
+  if (event && Array.isArray(event.registrationPasses) && event.registrationPasses.length > 0) {
+    rawPasses = event.registrationPasses.filter((p) => p.isActive !== false);
+  }
+
+  if (rawPasses.length === 0) {
+    rawPasses = DEFAULT_PASSES;
+  }
+
+  const sorted = [...rawPasses].sort((a, b) => (a.displayOrder || 0) - (b.displayOrder || 0));
+
+  return sorted.map((p) => {
+    const id = p._id ? p._id.toString() : p.id || p.name.toLowerCase().replace(/\s+/g, "_");
+    const name = p.name || p.title || "Pass";
+    const price = typeof p.price === "number" ? Math.max(0, p.price) : 0;
+    const features = Array.isArray(p.features) ? p.features : Array.isArray(p.benefits) ? p.benefits : [];
+
+    let isRecommended = !!p.recommended;
+    if (!isRecommended) {
+      if (normRole === "founder" && (id === "pitch_performer" || name.toLowerCase().includes("pitch"))) {
+        isRecommended = true;
+      } else if (normRole === "investor" && (id === "investor" || name.toLowerCase().includes("investor"))) {
+        isRecommended = true;
+      }
     }
 
     return {
-      ...pass,
+      _id: id,
+      id,
+      name,
+      title: name,
+      price,
+      amountInSubunits: Math.round(price * 100),
+      description: p.description || "",
+      badge: p.badge || "",
+      badgeType: p.badgeType || "standard",
+      recommended: isRecommended,
       isRecommended,
-      note,
+      features,
+      benefits: features,
+      isActive: p.isActive !== false,
+      displayOrder: p.displayOrder || 0,
     };
   });
+};
+
+/**
+ * Finds matching pass for an event by pass ID or name
+ */
+const findMatchingPass = (event, selectedPassKey) => {
+  if (!selectedPassKey) return null;
+  const key = selectedPassKey.toString().trim();
+  const keyLower = key.toLowerCase();
+
+  const passes = resolveEventPasses(event);
+
+  return (
+    passes.find(
+      (p) =>
+        p.id === key ||
+        p._id === key ||
+        p.name.toLowerCase() === keyLower ||
+        p.title.toLowerCase() === keyLower ||
+        p.id.toLowerCase() === keyLower
+    ) || null
+  );
+};
+
+/**
+ * Helper to sanitize registration passes array for event creation & update
+ */
+const sanitizePasses = (passes) => {
+  if (!Array.isArray(passes)) return [];
+  return passes
+    .filter((p) => p && typeof p === "object" && (p.name || "").trim())
+    .map((p, idx) => ({
+      name: p.name.trim(),
+      price: Math.max(0, Number(p.price) || 0),
+      description: p.description ? p.description.trim() : "",
+      badge: p.badge ? p.badge.trim() : "",
+      badgeType: ["popular", "standard", "vip", "custom"].includes(p.badgeType)
+        ? p.badgeType
+        : "standard",
+      recommended: !!p.recommended,
+      features: Array.isArray(p.features)
+        ? p.features.map((f) => f.toString().trim()).filter(Boolean)
+        : [],
+      isActive: p.isActive !== false,
+      displayOrder: Number(p.displayOrder) || idx + 1,
+    }));
+};
+
+/**
+ * Returns available event registration passes (per event or global defaults)
+ */
+const getPassConfig = async (eventId = "", participantType = "") => {
+  let event = null;
+  if (eventId && mongoose.Types.ObjectId.isValid(eventId)) {
+    event = await Event.findById(eventId).lean();
+  }
+  return resolveEventPasses(event, participantType);
 };
 
 /**
@@ -132,12 +221,12 @@ const createRegistrationOrder = async (eventId, data, user = null) => {
   }
 
   // Validate Selected Pass
-  const selectedPassKey = (data.selectedPass || "").toLowerCase().trim();
-  const passInfo = PASS_CONFIG[selectedPassKey];
+  const selectedPassKey = (data.selectedPass || data.passId || "").toString().trim();
+  const passInfo = findMatchingPass(event, selectedPassKey);
   if (!passInfo) {
     throw new ApiError(
       400,
-      "Invalid registration pass selected. Must be pitch_performer, attendee, or investor."
+      "Invalid or inactive registration pass selected for this event."
     );
   }
 
@@ -164,6 +253,144 @@ const createRegistrationOrder = async (eventId, data, user = null) => {
       alreadyRegistered: true,
       message: "You are already registered for this event.",
       registration: existingReg,
+    };
+  }
+
+  // SCENARIO FREE PASS: payableAmount is 0 (Free Registration)
+  if (payableAmount === 0) {
+    const freeReceipt = `evt_free_${eventId.toString().slice(-6)}_${Date.now().toString(36)}`;
+    const freeOrderId = `free_ord_${eventId.toString().slice(-6)}_${Date.now().toString(36)}`;
+
+    let freeReg = existingReg;
+
+    if (freeReg) {
+      freeReg.fullName = fullName;
+      freeReg.email = rawEmail;
+      freeReg.phoneNumber = normalizedPhone;
+      freeReg.participantType = participantType;
+      freeReg.selectedPass = selectedPassKey;
+      freeReg.amount = 0;
+      freeReg.orderId = freeOrderId;
+      freeReg.receipt = freeReceipt;
+      freeReg.paymentId = "free_pass";
+      freeReg.paymentStatus = "paid";
+      freeReg.registrationStatus = "confirmed";
+      freeReg.paidAt = new Date();
+      if (user && user._id) freeReg.userId = user._id;
+      await freeReg.save();
+    } else {
+      try {
+        freeReg = await EventRegistration.create({
+          eventId,
+          userId: user?._id || null,
+          fullName,
+          email: rawEmail,
+          phoneNumber: normalizedPhone,
+          participantType,
+          selectedPass: selectedPassKey,
+          amount: 0,
+          currency: "INR",
+          orderId: freeOrderId,
+          receipt: freeReceipt,
+          paymentId: "free_pass",
+          paymentStatus: "paid",
+          registrationStatus: "confirmed",
+          registeredAt: new Date(),
+          paidAt: new Date(),
+        });
+      } catch (err) {
+        if (err.code === 11000 || err.message?.includes("E11000") || err.name === "MongoServerError") {
+          const concurrentReg = await EventRegistration.findOne({ $or: queryConditions });
+          if (concurrentReg) {
+            concurrentReg.fullName = fullName;
+            concurrentReg.email = rawEmail;
+            concurrentReg.phoneNumber = normalizedPhone;
+            concurrentReg.participantType = participantType;
+            concurrentReg.selectedPass = selectedPassKey;
+            concurrentReg.amount = 0;
+            concurrentReg.orderId = freeOrderId;
+            concurrentReg.receipt = freeReceipt;
+            concurrentReg.paymentId = "free_pass";
+            concurrentReg.paymentStatus = "paid";
+            concurrentReg.registrationStatus = "confirmed";
+            concurrentReg.paidAt = new Date();
+            if (user && user._id) concurrentReg.userId = user._id;
+            freeReg = await concurrentReg.save();
+          } else {
+            throw err;
+          }
+        } else {
+          throw err;
+        }
+      }
+    }
+
+    // Update event registered count
+    const totalPaidCount = await EventRegistration.countDocuments({
+      eventId,
+      paymentStatus: "paid",
+    });
+    event.registeredCount = totalPaidCount;
+    await event.save();
+
+    // Dispatch confirmation email for free pass
+    try {
+      const emailHtml = generateEventRegistrationEmailHtml({
+        registrationId: freeReg._id.toString(),
+        fullName: freeReg.fullName,
+        email: freeReg.email,
+        phoneNumber: freeReg.phoneNumber,
+        participantType: freeReg.participantType,
+        selectedPassTitle: passInfo ? passInfo.title : freeReg.selectedPass,
+        amount: 0,
+        eventTitle: event.title,
+        eventStartDate: event.startDate,
+        eventLocation: event.location,
+        meetingUrl: event.meetingUrl,
+        receipt: freeReg.receipt,
+      });
+
+      sendEmail({
+        to: freeReg.email,
+        subject: `🎉 Registration Confirmed: ${event.title}`,
+        html: emailHtml,
+        text: `Your registration for ${event.title} is confirmed. Registration ID: ${freeReg._id}.`,
+      }).catch((emailErr) => {
+        console.error("⚠️ Failed to dispatch free event confirmation email:", emailErr.message);
+      });
+    } catch (emailErr) {
+      console.error("⚠️ Email generation error:", emailErr.message);
+    }
+
+    return {
+      success: true,
+      isFree: true,
+      confirmed: true,
+      message: "Registration successful!",
+      registration: {
+        registrationId: freeReg._id,
+        fullName: freeReg.fullName,
+        email: freeReg.email,
+        phoneNumber: freeReg.phoneNumber,
+        participantType: freeReg.participantType,
+        selectedPassKey: freeReg.selectedPass,
+        selectedPassTitle: passInfo ? passInfo.title : freeReg.selectedPass,
+        amount: 0,
+        paymentStatus: "paid",
+        registrationStatus: "confirmed",
+        receipt: freeReg.receipt,
+        paymentId: freeReg.paymentId,
+        registeredAt: freeReg.registeredAt,
+        paidAt: freeReg.paidAt,
+      },
+      event: {
+        id: event._id,
+        title: event.title,
+        startDate: event.startDate,
+        endDate: event.endDate,
+        location: event.location,
+        meetingUrl: event.meetingUrl,
+      },
     };
   }
 
@@ -395,8 +622,8 @@ const verifyAndFulfillRegistration = async (payload = {}) => {
     throw new ApiError(404, "Associated event not found");
   }
 
-  const selectedPassKey = (registration.selectedPass || "").toLowerCase().trim();
-  const passInfo = PASS_CONFIG[selectedPassKey];
+  const selectedPassKey = (registration.selectedPass || "").toString().trim();
+  const passInfo = findMatchingPass(event, selectedPassKey);
 
   // EventRegistration.amount is stored in Rupees (INR)
   // expectedAmountPaise is calculated in Paise (subunits: rupees * 100)
@@ -581,8 +808,7 @@ const getRegistrationById = async (registrationId) => {
     throw new ApiError(404, "Registration record not found");
   }
 
-  const event = await Event.findById(reg.eventId).lean();
-  const passInfo = PASS_CONFIG[reg.selectedPass] || { title: reg.selectedPass };
+  const passInfo = findMatchingPass(event, reg.selectedPass) || { title: reg.selectedPass, name: reg.selectedPass };
 
   return {
     registration: {
@@ -592,7 +818,7 @@ const getRegistrationById = async (registrationId) => {
       phoneNumber: reg.phoneNumber,
       participantType: reg.participantType,
       selectedPassKey: reg.selectedPass,
-      selectedPassTitle: passInfo.title,
+      selectedPassTitle: passInfo.title || passInfo.name || reg.selectedPass,
       amount: reg.amount,
       paymentStatus: reg.paymentStatus,
       registrationStatus: reg.registrationStatus,
@@ -694,6 +920,10 @@ const createEvent = async (adminId, data) => {
     throw new ApiError(400, "Event title and start date are required");
   }
 
+  const passesToSave = Array.isArray(data.registrationPasses) && data.registrationPasses.length > 0
+    ? sanitizePasses(data.registrationPasses)
+    : sanitizePasses(DEFAULT_PASSES);
+
   const event = await Event.create({
     title: data.title.trim(),
     description: data.description || "",
@@ -704,6 +934,7 @@ const createEvent = async (adminId, data) => {
     meetingUrl: data.meetingUrl || "",
     bannerUrl: data.bannerUrl || "",
     capacity: Number(data.capacity) || 0,
+    registrationPasses: passesToSave,
     status: data.status || "published",
     createdBy: adminId,
   });
@@ -724,6 +955,7 @@ const updateEvent = async (eventId, data) => {
   if (data.meetingUrl !== undefined) event.meetingUrl = data.meetingUrl;
   if (data.bannerUrl !== undefined) event.bannerUrl = data.bannerUrl;
   if (data.capacity !== undefined) event.capacity = Number(data.capacity) || 0;
+  if (data.registrationPasses !== undefined) event.registrationPasses = sanitizePasses(data.registrationPasses);
   if (data.status) event.status = data.status;
 
   await event.save();
@@ -804,7 +1036,8 @@ const getEventRegistrations = async (eventId, { limit = 20, page = 1 } = {}) => 
 };
 
 module.exports = {
-  PASS_CONFIG,
+  DEFAULT_PASSES,
+  PASS_CONFIG: DEFAULT_PASSES,
   getPassConfig,
   createRegistrationOrder,
   verifyAndFulfillRegistration,
