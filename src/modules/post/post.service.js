@@ -32,7 +32,16 @@ const createPost = async (userId, files, body, userRole) => {
     throw new ApiError(429, `Daily post limit reached (${dailyLimit}/day)`);
   }
 
-  const { caption, link, hashtags, type } = body;
+  const {
+    caption,
+    link,
+    hashtags,
+    type,
+    investmentCapacity,
+    targetSectors,
+    targetStages,
+    validityDays,
+  } = body;
 
                                                                                              
   if (userRole === "investor") {
@@ -48,10 +57,28 @@ const createPost = async (userId, files, body, userRole) => {
       if (!files || files.length === 0) {
         throw new ApiError(400, "Images section requires at least one image file");
       }
+    } else if (postType === "investment_intent" || postType === "intent") {
+      if (!investmentCapacity) {
+        throw new ApiError(400, "Investment capacity is required");
+      }
+      const sectors = typeof targetSectors === "string" ? targetSectors.split(",") : targetSectors;
+      if (!sectors || sectors.length === 0) {
+        throw new ApiError(400, "At least one target sector is required");
+      }
+      const stages = typeof targetStages === "string" ? targetStages.split(",") : targetStages;
+      if (!stages || stages.length === 0) {
+        throw new ApiError(400, "At least one target stage is required");
+      }
+
+      // Deactivate / replace previous active investment intent for this investor
+      await Post.updateMany(
+        { authorId: userId, type: { $in: ["investment_intent", "intent"] }, isDeleted: false },
+        { $set: { isDeleted: true } }
+      );
     } else {
       throw new ApiError(
         400,
-        "Investor post card only supports images section and thought section",
+        "Investor post card only supports images section, thought section, and investment intent",
       );
     }
   }
@@ -81,6 +108,19 @@ const createPost = async (userId, files, body, userRole) => {
     imageUrls = uploads.map((u) => u.secure_url);
   }
 
+  const sectorsArray = targetSectors
+    ? (typeof targetSectors === "string" ? targetSectors.split(",") : targetSectors)
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : [];
+  const stagesArray = targetStages
+    ? (typeof targetStages === "string" ? targetStages.split(",") : targetStages)
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : [];
+  const validDaysNum = Number(validityDays) || 30;
+  const validUntilDate = new Date(Date.now() + validDaysNum * 24 * 60 * 60 * 1000);
+
   const post = await Post.create({
     authorId: userId,
     type: type || (imageUrls.length > 0 ? "images" : "text"),
@@ -95,6 +135,11 @@ const createPost = async (userId, files, body, userRole) => {
           (h) => h.trim().replace(/^#/, ""),
         )
       : [],
+    investmentCapacity: investmentCapacity || "",
+    targetSectors: sectorsArray,
+    targetStages: stagesArray,
+    validityDays: validDaysNum,
+    validUntil: validUntilDate,
   });
 
                                                            
@@ -110,6 +155,13 @@ const createPost = async (userId, files, body, userRole) => {
       })
       .catch(() => {});
   } catch {}
+
+  try {
+    const { invalidateFeedCache } = require("../video/video.service");
+    await invalidateFeedCache();
+  } catch (e) {
+    console.warn("⚠️ Feed cache invalidate failed on post create:", e.message);
+  }
 
   return post.toObject();
 };

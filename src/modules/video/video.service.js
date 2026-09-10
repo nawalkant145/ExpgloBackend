@@ -189,7 +189,13 @@ const getFeed = async (investorId, { cursor, limit = FEED_PAGE_SIZE } = {}) => {
   try {
     const redis = getClient();
     const cached = await redis.get(cacheKey);
-    if (cached) return JSON.parse(cached);
+    if (cached) {
+      const parsed = JSON.parse(cached);
+      const freshIntents = await getMatchingInvestorIntents(investorId);
+      const intentIds = new Set(freshIntents.map((i) => i._id.toString()));
+      const cleanVideos = (parsed.videos || []).filter((v) => !intentIds.has(v._id?.toString() || v.id));
+      return { ...parsed, videos: [...freshIntents, ...cleanVideos] };
+    }
   } catch {}
 
                                                                              
@@ -481,10 +487,14 @@ const getFeed = async (investorId, { cursor, limit = FEED_PAGE_SIZE } = {}) => {
                                                                             
   const enriched = enrichVideos(items, investorId).map((v) => ({
     ...v,
+    type: "FOUNDER_FUNDING",
     commentCount: commentCounts[v._id.toString()] ?? v.commentCount ?? 0,
   }));
 
-  const result = { videos: enriched, nextCursor, hasMore };
+  const matchingIntents = await getMatchingInvestorIntents(investorId);
+  const combinedItems = [...matchingIntents, ...enriched];
+
+  const result = { videos: combinedItems, nextCursor, hasMore };
 
   try {
     const redis = getClient();
@@ -492,6 +502,102 @@ const getFeed = async (investorId, { cursor, limit = FEED_PAGE_SIZE } = {}) => {
   } catch {}
 
   return result;
+};
+
+const getMatchingInvestorIntents = async (requestingUserId) => {
+  try {
+    const User = require("../user/user.model");
+    const Post = require("../post/post.model");
+    const Video = require("./video.model");
+
+    let founderSector = "";
+    let founderStage = "";
+
+    if (requestingUserId) {
+      const founder = await User.findById(requestingUserId).lean();
+      if (founder) {
+        founderSector = founder.industry || "";
+        founderStage = founder.fundingStage || "";
+        if (!founderSector || !founderStage) {
+          const pitch = await Video.findOne({ founderId: requestingUserId }).sort({ createdAt: -1 }).lean();
+          if (pitch) {
+            if (!founderSector) founderSector = pitch.industry || "";
+            if (!founderStage) founderStage = pitch.fundingStage || pitch.stage || "";
+          }
+        }
+      }
+    }
+
+    const now = new Date();
+    const rawIntents = await Post.find({
+      type: { $in: ["investment_intent", "intent"] },
+      isDeleted: false,
+      $or: [
+        { validUntil: { $gt: now } },
+        { validUntil: null },
+        { validUntil: { $exists: false } },
+      ],
+    })
+      .sort({ createdAt: -1 })
+      .populate("authorId", "name username avatar role companyName isVerified")
+      .lean();
+
+    const normalize = (str) => String(str || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const normFounderSector = normalize(founderSector);
+    const normFounderStage = normalize(founderStage);
+
+    // Filter valid investor posts
+    const activeIntents = rawIntents.filter(
+      (post) => post.authorId && (post.authorId.role === "investor" || !post.authorId.role)
+    );
+
+    // Sort matching ones first if founder sector/stage are known
+    activeIntents.sort((a, b) => {
+      const aSectors = (a.targetSectors || []).map(normalize);
+      const aStages = (a.targetStages || []).map(normalize);
+      const aMatch =
+        (normFounderSector && aSectors.some((s) => s === normFounderSector || normFounderSector.includes(s))) ||
+        (normFounderStage && aStages.some((s) => s === normFounderStage || normFounderStage.includes(s)));
+
+      const bSectors = (b.targetSectors || []).map(normalize);
+      const bStages = (b.targetStages || []).map(normalize);
+      const bMatch =
+        (normFounderSector && bSectors.some((s) => s === normFounderSector || normFounderSector.includes(s))) ||
+        (normFounderStage && bStages.some((s) => s === normFounderStage || normFounderStage.includes(s)));
+
+      if (aMatch && !bMatch) return -1;
+      if (!aMatch && bMatch) return 1;
+      return new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
+    });
+
+    return activeIntents.map((post) => ({
+      type: "INVESTOR_INTENT",
+      _id: post._id.toString(),
+      id: post._id.toString(),
+      investor: {
+        id: post.authorId._id.toString(),
+        _id: post.authorId._id.toString(),
+        name: post.authorId.name,
+        username: post.authorId.username,
+        avatar: post.authorId.avatar,
+        role: post.authorId.role || "investor",
+        companyName: post.authorId.companyName || "Angel Investor",
+        isVerified: !!post.authorId.isVerified,
+      },
+      authorId: post.authorId,
+      investmentCapacity: post.investmentCapacity,
+      targetSectors: post.targetSectors,
+      targetStages: post.targetStages,
+      note: post.caption,
+      caption: post.caption,
+      validityDays: post.validityDays || 30,
+      validUntil: post.validUntil,
+      createdAt: post.createdAt,
+    }));
+  } catch (e) {
+    console.error("Failed to fetch active investor intents:", e.message);
+    return [];
+  }
 };
 
 const getVideoById = async (videoId, userId) => {

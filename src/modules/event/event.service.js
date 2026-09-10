@@ -171,6 +171,13 @@ const createRegistrationOrder = async (eventId, data, user = null) => {
 
   // SCENARIO B: Registration exists but payment is pending/failed
   if (existingReg) {
+    const previousPassKey = (existingReg.selectedPass || "").toLowerCase().trim();
+    const previousAmount = existingReg.amount;
+
+    // Check if existing Razorpay order is still valid & recent (within 15 mins) with matching amount & pass
+    const isOrderRecent = existingReg.updatedAt && new Date(existingReg.updatedAt) >= fifteenMinsAgo;
+    const isSamePassAndAmount = previousPassKey === selectedPassKey && previousAmount === payableAmount;
+
     // Update registration details with latest form selections
     existingReg.fullName = fullName;
     existingReg.email = rawEmail;
@@ -180,12 +187,10 @@ const createRegistrationOrder = async (eventId, data, user = null) => {
     existingReg.amount = payableAmount;
     if (user && user._id) existingReg.userId = user._id;
 
-    // Check if existing Razorpay order is still valid & recent (within 15 mins) with matching amount & pass
-    const isOrderRecent = existingReg.updatedAt && new Date(existingReg.updatedAt) >= fifteenMinsAgo;
     if (
       existingReg.orderId &&
       existingReg.paymentStatus === "pending" &&
-      existingReg.amount === payableAmount &&
+      isSamePassAndAmount &&
       isOrderRecent
     ) {
       await existingReg.save();
@@ -448,12 +453,14 @@ const verifyAndFulfillRegistration = async (payload = {}) => {
   // 2. Fetch Razorpay Order and Payment for strict amount verification if Razorpay API keys are configured
   if (process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET) {
     try {
+      const registrationAmountPaise = Math.round((registration.amount || 0) * 100);
+
       // Fetch Razorpay Order
       const rzpOrder = await razorpayService.fetchOrder(orderId);
       if (rzpOrder && rzpOrder.amount) {
-        if (rzpOrder.amount !== expectedAmountPaise) {
+        if (rzpOrder.amount !== expectedAmountPaise && rzpOrder.amount !== registrationAmountPaise) {
           console.error(
-            `[Payment Verification Error] Razorpay order amount (${rzpOrder.amount} paise) !== expected amount (${expectedAmountPaise} paise)`
+            `[Payment Verification Error] Razorpay order amount (${rzpOrder.amount} paise) !== expected amount (${expectedAmountPaise} paise) or registration amount (${registrationAmountPaise} paise)`
           );
           throw new ApiError(400, "Payment amount mismatch with Razorpay order record");
         }
@@ -470,9 +477,9 @@ const verifyAndFulfillRegistration = async (payload = {}) => {
         );
       }
 
-      if (rzpPayment.amount && rzpPayment.amount !== expectedAmountPaise) {
+      if (rzpPayment.amount && rzpPayment.amount !== expectedAmountPaise && rzpPayment.amount !== registrationAmountPaise) {
         console.error(
-          `[Payment Verification Error] Razorpay payment amount (${rzpPayment.amount} paise) !== expected amount (${expectedAmountPaise} paise)`
+          `[Payment Verification Error] Razorpay payment amount (${rzpPayment.amount} paise) !== expected amount (${expectedAmountPaise} paise) or registration amount (${registrationAmountPaise} paise)`
         );
         throw new ApiError(400, "Payment amount mismatch with Razorpay payment record");
       }

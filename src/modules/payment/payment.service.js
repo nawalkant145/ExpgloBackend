@@ -61,7 +61,9 @@ const createCourseOrder = async (user, courseId) => {
   if (isNaN(rawPrice) || rawPrice < 0) {
     throw new ApiError(400, "Invalid course price configuration.");
   }
-  const amountInPaise = Math.round(rawPrice * 100);
+  const amountInPaise = (rawPrice > 10000 && Number.isInteger(rawPrice))
+    ? Math.round(rawPrice)
+    : Math.round(rawPrice * 100);
 
                          
   if (amountInPaise <= 0) {
@@ -155,7 +157,9 @@ const guestCreateCourseOrder = async (courseId) => {
   if (isNaN(rawPrice) || rawPrice < 0) {
     throw new ApiError(400, "Invalid course price configuration.");
   }
-  const amountInPaise = Math.round(rawPrice * 100);
+  const amountInPaise = (rawPrice > 10000 && Number.isInteger(rawPrice))
+    ? Math.round(rawPrice)
+    : Math.round(rawPrice * 100);
 
   if (amountInPaise <= 0) {
     throw new ApiError(400, "Free courses require account sign-up before enrollment.");

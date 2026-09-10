@@ -247,8 +247,27 @@ const createPaymentOrder = async (investmentId, userId) => {
   const razorpay = getRazorpay();
   if (!razorpay) throw new ApiError(500, "Payment gateway not configured");
 
+  // Determine amount in paise safely (prevent double conversion if inv.amount was stored in paise)
+  let amountInPaise;
+  if (inv.amount > 100000 && Number.isInteger(inv.amount)) {
+    // Already in paise (e.g. 399989 paise)
+    amountInPaise = Math.round(inv.amount);
+  } else {
+    // In Rupees (e.g. 3999.89 Rupees -> 399989 paise)
+    amountInPaise = Math.round(inv.amount * 100);
+  }
+
+  // Maximum allowed per-transaction amount for Razorpay Checkout
+  const MAX_ONLINE_PAYMENT_PAISE = Number(process.env.RAZORPAY_MAX_AMOUNT_PAISE) || 50000000; // ₹5,00,000
+  if (amountInPaise > MAX_ONLINE_PAYMENT_PAISE) {
+    throw new ApiError(
+      400,
+      `Payment amount (₹${(amountInPaise / 100).toLocaleString("en-IN")}) exceeds maximum online transaction limit of ₹${(MAX_ONLINE_PAYMENT_PAISE / 100).toLocaleString("en-IN")} allowed per transaction. Please contact support or use bank transfer for large investment rounds.`
+    );
+  }
+
   const order = await razorpay.orders.create({
-    amount: Math.round(inv.amount * 100),               
+    amount: amountInPaise,
     currency: "INR",
     receipt: `inv_${inv._id}`,
     notes: {

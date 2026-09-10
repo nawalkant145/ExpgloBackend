@@ -21,15 +21,27 @@ const getRazorpay = () => {
 const createOrder = async (amountInSubunits, currency = "INR", receipt = "", notes = {}) => {
   const rzp = getRazorpay();
   try {
+    const finalAmount = Math.round(amountInSubunits);
+
+    // Maximum allowed single transaction order amount in paise (default: ₹5,00,000 = 50,000,000 paise)
+    const MAX_ALLOWED_RAZORPAY_AMOUNT_PAISE = Number(process.env.RAZORPAY_MAX_AMOUNT_PAISE) || 50000000;
+
+    if (finalAmount > MAX_ALLOWED_RAZORPAY_AMOUNT_PAISE) {
+      throw new ApiError(
+        400,
+        `Payment amount (₹${(finalAmount / 100).toLocaleString("en-IN")}) exceeds maximum online transaction limit of ₹${(MAX_ALLOWED_RAZORPAY_AMOUNT_PAISE / 100).toLocaleString("en-IN")} allowed by payment gateway.`
+      );
+    }
+
     const order = await rzp.orders.create({
-      amount: Math.round(amountInSubunits),
+      amount: finalAmount,
       currency,
       receipt,
       notes,
     });
     return order;
   } catch (err) {
-                                                                                   
+    if (err instanceof ApiError) throw err;
     const failureDetail = err.error?.description || err.error?.reason || err.message || "Unknown Razorpay error";
     const failureCode = err.error?.code || err.statusCode || "RAZORPAY_ERROR";
     console.error(`[Razorpay Order Error] Code: ${failureCode} | Detail: ${failureDetail}`);
