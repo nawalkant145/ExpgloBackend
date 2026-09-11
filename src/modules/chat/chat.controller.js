@@ -3,9 +3,10 @@ const ApiResponse = require("../../utils/ApiResponse");
 const ApiError = require("../../utils/ApiError");
 const chatService = require("./chat.service");
 const {
-  uploadImageToCloudinary,
-  uploadDocumentToCloudinary,
-} = require("../../utils/cloudinaryUpload");
+  uploadImageToS3,
+  uploadVideoToS3,
+  uploadDocumentToS3,
+} = require("../../utils/s3Upload");
 
 const startChat = asyncHandler(async (req, res) => {
   const targetId =
@@ -120,10 +121,12 @@ const uploadAttachment = asyncHandler(async (req, res) => {
   const isVideo = /^video\//.test(req.file.mimetype);
   const isAudio = /^audio\//.test(req.file.mimetype);
 
-  const folder = isImage ? "chat-images" : isVideo ? "chat-videos" : isAudio ? "chat-audio" : "chat-files";
+  const folder = isImage ? "chat/images" : isVideo ? "chat/videos" : isAudio ? "chat/audio" : "chat/documents";
   const result = isImage
-    ? await uploadImageToCloudinary(req.file.path, folder)
-    : await uploadDocumentToCloudinary(req.file.path, folder);
+    ? await uploadImageToS3(req.file.path, folder)
+    : isVideo
+    ? await uploadVideoToS3(req.file.path, folder)
+    : await uploadDocumentToS3(req.file.path, folder);
 
   const determinedType = isImage ? "image" : isVideo ? "video" : isAudio ? "audio" : "document";
 
@@ -132,11 +135,14 @@ const uploadAttachment = asyncHandler(async (req, res) => {
       201,
       {
         fileUrl: result.url,
+        fileKey: result.key,
         url: result.url,
+        key: result.key,
         messageType: determinedType,
         type: determinedType,
         attachment: {
           url: result.url,
+          key: result.key,
           name: req.file.originalname || "attachment",
           size: req.file.size || 0,
           mimeType: req.file.mimetype,

@@ -14,6 +14,7 @@ const postSchema = new mongoose.Schema(
       default: "images",
     },
     images: [{ type: String }],                           
+    imageKeys: [{ type: String }],
     caption: { type: String, default: "", maxlength: 2200 },
     link: { type: String, default: "" },
     hashtags: [{ type: String }],

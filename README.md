@@ -2,7 +2,7 @@
 
 Complete backend for the Shark Tank meets TikTok platform.
 
-**Stack:** Node.js + Express + MongoDB + Socket.io + Raw WebRTC + Cloudinary + Redis + Razorpay + FCM + Resend.
+**Stack:** Node.js + Express + MongoDB + Socket.io + Raw WebRTC + AWS S3 + Redis + Razorpay + FCM + Resend.
 
 ## Quick Start
 
@@ -22,9 +22,9 @@ Create initial admin: `node scripts/createAdmin.js admin@x.com Pass1234 "Admin"`
 ```
 src/
   app.js                        Express + helmet + cors + rate-limit
-  config/                       db, redis, cloudinary, firebase
+  config/                       db, redis, aws, firebase
   middlewares/                  auth, role, upload, rate-limit, error
-  utils/                        ApiError, ApiResponse, JWT, email, SMS, OTP, Cloudinary
+  utils/                        ApiError, ApiResponse, JWT, email, SMS, OTP, S3 Storage
   socket/                       chat + call WebRTC signaling
   cron/                         pitch expiry, view flush, reminders
   routes/index.js               central API mount
@@ -201,7 +201,7 @@ src/
 | PUT | /videos/:id/reject | Reject with reason |
 | POST | /videos/:id/boost | Boost in feed (days) |
 | DELETE | /videos/:id/boost | Remove boost |
-| DELETE | /videos/:id | Force delete + cleanup Cloudinary |
+| DELETE | /videos/:id | Force delete + cleanup S3 media |
 
 **KYC**
 | Method | Route | Description |
@@ -300,7 +300,7 @@ Returned by the call service:
 | Vercel (web)    | Forever              | Never                |
 | Firebase FCM    | Forever              | Never                |
 | Google STUN     | Forever              | Never                |
-| Cloudinary      | 25GB bandwidth/mo    | ~500 video views/day |
+| AWS S3 / CloudFront | 5GB free storage     | ~500 video views/day |
 | MongoDB Atlas   | 512MB                | ~2000 users          |
 | Upstash Redis   | 10k req/day          | ~300 DAU             |
 | Resend          | 3k emails/mo         | ~100 signups/day     |

@@ -10,7 +10,7 @@ const KYC = require("../kyc/kyc.model");
 const ApiError = require("../../utils/ApiError");
 const notif = require("../notification/notification.service");
 const { sendEmail } = require("../../utils/sendEmail");
-const { deleteFromCloudinary } = require("../../utils/cloudinaryUpload");
+const { safeDeleteFromS3 } = require("../../utils/s3Upload");
 const audit = require("../audit/audit.service");
 
                                                    
@@ -422,9 +422,10 @@ const deleteUserHard = async (userId, adminId) => {
             
   const videos = await Video.find({ founderId: userId });
   for (const v of videos) {
-    if (v.cloudinaryPublicId) {
-      await deleteFromCloudinary(v.cloudinaryPublicId, "video").catch(() => {});
-    }
+    if (v.videoKey) await safeDeleteFromS3(v.videoKey);
+    if (v.hlsKey) await safeDeleteFromS3(v.hlsKey);
+    if (v.thumbnailKey) await safeDeleteFromS3(v.thumbnailKey);
+    if (v.cloudinaryPublicId) await safeDeleteFromS3(v.cloudinaryPublicId);
   }
   await Video.deleteMany({ founderId: userId });
   await Comment.deleteMany({ userId });
@@ -581,11 +582,11 @@ const forceDeleteVideo = async (videoId, adminId, reason) => {
 const purgeVideo = async (videoId, adminId) => {
   const video = await Video.findById(videoId);
   if (!video) throw new ApiError(404, "Video not found");
-  if (video.cloudinaryPublicId) {
-    await deleteFromCloudinary(video.cloudinaryPublicId, "video").catch(
-      () => {},
-    );
-  }
+  if (video.videoKey) await safeDeleteFromS3(video.videoKey);
+  if (video.hlsKey) await safeDeleteFromS3(video.hlsKey);
+  if (video.thumbnailKey) await safeDeleteFromS3(video.thumbnailKey);
+  if (video.cloudinaryPublicId) await safeDeleteFromS3(video.cloudinaryPublicId);
+
   await Comment.deleteMany({ videoId });
   await video.deleteOne();
   await audit.log({

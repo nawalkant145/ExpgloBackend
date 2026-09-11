@@ -4,12 +4,12 @@ const Post = require("../post/post.model");
 const ProfileView = require("../profileView/profileView.model");
 const ApiError = require("../../utils/ApiError");
 const path = require("path");
-const { uploadToS3 } = require("../../config/aws");
 const {
-  uploadImageToCloudinary,
-  uploadDocumentToCloudinary,
-  deleteFromCloudinary,
-} = require("../../utils/cloudinaryUpload");
+  uploadImageToS3,
+  uploadDocumentToS3,
+  safeDeleteFromS3,
+} = require("../../utils/s3Upload");
+const { uploadToS3 } = require("../../config/aws");
 
 const SAFE_FIELDS = [
   "name",
@@ -284,12 +284,18 @@ const uploadAvatar = async (userId, file) => {
   if (!file) throw new ApiError(400, "Image file required");
   const user = await User.findById(userId);
   if (!user) throw new ApiError(404, "User not found");
-  const uploaded = await uploadImageToCloudinary(file.path, "avatars");
-  if (user.avatarPublicId)
-    await deleteFromCloudinary(user.avatarPublicId, "image");
+
+  const oldKey = user.avatarKey || user.avatarPublicId;
+  const uploaded = await uploadImageToS3(file.path, `users/avatars/${userId}`, { quality: 85 });
+
   user.avatar = uploaded.url;
-  user.avatarPublicId = uploaded.publicId;
+  user.avatarKey = uploaded.key;
+  user.avatarPublicId = uploaded.key;
   await user.save({ validateBeforeSave: false });
+
+  if (oldKey) {
+    await safeDeleteFromS3(oldKey);
+  }
   return user.toSafeJSON();
 };
 
@@ -300,9 +306,17 @@ const uploadPitchDeck = async (userId, file) => {
   if (user.role !== "founder") {
     throw new ApiError(403, "Only founders can upload pitch deck");
   }
-  const uploaded = await uploadDocumentToCloudinary(file.path, "pitch-decks");
+
+  const oldKey = user.pitchDeckKey;
+  const uploaded = await uploadDocumentToS3(file.path, `users/pitch-decks/${userId}`, true);
+
   user.pitchDeck = uploaded.url;
+  user.pitchDeckKey = uploaded.key;
   await user.save({ validateBeforeSave: false });
+
+  if (oldKey) {
+    await safeDeleteFromS3(oldKey);
+  }
   return user.toSafeJSON();
 };
 

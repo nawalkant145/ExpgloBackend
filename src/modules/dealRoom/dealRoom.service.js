@@ -384,7 +384,7 @@ const updateDealStage = async (dealRoomId, userId, stage) => {
   return dealRoom;
 };
 
-const addDocument = async (dealRoomId, userId, { category, name, url, notes }) => {
+const addDocument = async (dealRoomId, userId, { category, name, url, key, notes }) => {
   if (!name || !url) throw new ApiError(400, "Document name and url are required.");
 
   const dealRoom = await getDealRoomById(dealRoomId, userId);
@@ -392,6 +392,7 @@ const addDocument = async (dealRoomId, userId, { category, name, url, notes }) =
     category: category || "other",
     name: name.trim(),
     url,
+    key: key || "",
     uploadedBy: userId,
     uploadedAt: new Date(),
     status: "under_review",

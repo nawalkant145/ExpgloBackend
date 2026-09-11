@@ -2,11 +2,11 @@ const Course = require("./course.model");
 const Enrollment = require("../enrollment/enrollment.model");
 const ApiError = require("../../utils/ApiError");
 const {
-  uploadImageToCloudinary,
-  uploadVideoToCloudinary,
-  uploadDocumentToCloudinary,
-  deleteFromCloudinary,
-} = require("../../utils/cloudinaryUpload");
+  uploadImageToS3,
+  uploadVideoToS3,
+  uploadDocumentToS3,
+  safeDeleteFromS3,
+} = require("../../utils/s3Upload");
 
 const slugify = (text) =>
   text
@@ -26,25 +26,26 @@ const createCourse = async (adminId, courseData, files = {}) => {
   }
 
   let thumbnailUrl = "";
-  let thumbnailPublicId = "";
+  let thumbnailKey = "";
   let previewVideoUrl = "";
-  let previewVideoPublicId = "";
+  let previewVideoKey = "";
 
   if (files.thumbnail && files.thumbnail[0]) {
-    const uploadedThumb = await uploadImageToCloudinary(
+    const uploadedThumb = await uploadImageToS3(
       files.thumbnail[0].path,
-      "course-thumbnails"
+      "courses/thumbnails"
     );
     thumbnailUrl = uploadedThumb.url;
-    thumbnailPublicId = uploadedThumb.publicId;
+    thumbnailKey = uploadedThumb.key;
   }
 
   if (files.previewVideo && files.previewVideo[0]) {
-    const uploadedVideo = await uploadVideoToCloudinary(
-      files.previewVideo[0].path
+    const uploadedVideo = await uploadVideoToS3(
+      files.previewVideo[0].path,
+      "courses/previews"
     );
     previewVideoUrl = uploadedVideo.url;
-    previewVideoPublicId = uploadedVideo.publicId;
+    previewVideoKey = uploadedVideo.key;
   }
 
   let parsedTags = [];
@@ -65,9 +66,11 @@ const createCourse = async (adminId, courseData, files = {}) => {
     status: status || "published",
     tags: parsedTags,
     thumbnailUrl,
-    thumbnailPublicId,
+    thumbnailPublicId: thumbnailKey,
+    thumbnailKey,
     previewVideoUrl,
-    previewVideoPublicId,
+    previewVideoPublicId: previewVideoKey,
+    previewVideoKey,
     modules: [],
   });
 
@@ -140,26 +143,27 @@ const updateCourse = async (courseId, adminId, updateData, files = {}) => {
   });
 
   if (files.thumbnail && files.thumbnail[0]) {
-    if (course.thumbnailPublicId) {
-      await deleteFromCloudinary(course.thumbnailPublicId, "image");
-    }
-    const uploadedThumb = await uploadImageToCloudinary(
+    const oldKey = course.thumbnailKey || course.thumbnailPublicId;
+    const uploadedThumb = await uploadImageToS3(
       files.thumbnail[0].path,
-      "course-thumbnails"
+      "courses/thumbnails"
     );
     course.thumbnailUrl = uploadedThumb.url;
-    course.thumbnailPublicId = uploadedThumb.publicId;
+    course.thumbnailKey = uploadedThumb.key;
+    course.thumbnailPublicId = uploadedThumb.key;
+    if (oldKey) await safeDeleteFromS3(oldKey);
   }
 
   if (files.previewVideo && files.previewVideo[0]) {
-    if (course.previewVideoPublicId) {
-      await deleteFromCloudinary(course.previewVideoPublicId, "video");
-    }
-    const uploadedVideo = await uploadVideoToCloudinary(
-      files.previewVideo[0].path
+    const oldKey = course.previewVideoKey || course.previewVideoPublicId;
+    const uploadedVideo = await uploadVideoToS3(
+      files.previewVideo[0].path,
+      "courses/previews"
     );
     course.previewVideoUrl = uploadedVideo.url;
-    course.previewVideoPublicId = uploadedVideo.publicId;
+    course.previewVideoKey = uploadedVideo.key;
+    course.previewVideoPublicId = uploadedVideo.key;
+    if (oldKey) await safeDeleteFromS3(oldKey);
   }
 
   await course.save();
@@ -173,23 +177,19 @@ const deleteCourse = async (courseId, adminId) => {
     throw new ApiError(404, "Course not found");
   }
 
-                                   
-  if (course.thumbnailPublicId) {
-    await deleteFromCloudinary(course.thumbnailPublicId, "image");
-  }
-  if (course.previewVideoPublicId) {
-    await deleteFromCloudinary(course.previewVideoPublicId, "video");
-  }
+  if (course.thumbnailKey) await safeDeleteFromS3(course.thumbnailKey);
+  if (course.thumbnailPublicId) await safeDeleteFromS3(course.thumbnailPublicId);
+  if (course.previewVideoKey) await safeDeleteFromS3(course.previewVideoKey);
+  if (course.previewVideoPublicId) await safeDeleteFromS3(course.previewVideoPublicId);
 
-                                     
   for (const mod of course.modules) {
     for (const lesson of mod.lessons) {
-      if (lesson.cloudinaryPublicId) {
-        await deleteFromCloudinary(lesson.cloudinaryPublicId, "video");
-      }
-      if (lesson.documentPublicId) {
-        await deleteFromCloudinary(lesson.documentPublicId, "raw");
-      }
+      if (lesson.videoKey) await safeDeleteFromS3(lesson.videoKey);
+      if (lesson.cloudinaryPublicId) await safeDeleteFromS3(lesson.cloudinaryPublicId);
+      if (lesson.thumbnailKey) await safeDeleteFromS3(lesson.thumbnailKey);
+      if (lesson.thumbnailPublicId) await safeDeleteFromS3(lesson.thumbnailPublicId);
+      if (lesson.documentKey) await safeDeleteFromS3(lesson.documentKey);
+      if (lesson.documentPublicId) await safeDeleteFromS3(lesson.documentPublicId);
     }
   }
 
@@ -214,37 +214,37 @@ const addLesson = async (courseId, adminId, lessonData, files = {}) => {
   }
 
   let videoUrl = "";
-  let cloudinaryPublicId = "";
+  let videoKey = "";
   let duration = 0;
   let documentUrl = "";
-  let documentPublicId = "";
+  let documentKey = "";
   let thumbnailUrl = "";
-  let thumbnailPublicId = "";
+  let thumbnailKey = "";
 
   if (files.video && files.video[0]) {
-    const uploadedVideo = await uploadVideoToCloudinary(files.video[0].path);
+    const uploadedVideo = await uploadVideoToS3(files.video[0].path, "courses/lessons");
     videoUrl = uploadedVideo.url;
-    cloudinaryPublicId = uploadedVideo.publicId;
+    videoKey = uploadedVideo.key;
     duration = uploadedVideo.duration || 0;
   }
 
   const thumbFile = (files.thumbnail && files.thumbnail[0]) || (files.lessonThumbnail && files.lessonThumbnail[0]);
   if (thumbFile) {
-    const uploadedThumb = await uploadImageToCloudinary(
+    const uploadedThumb = await uploadImageToS3(
       thumbFile.path,
-      "lesson-thumbnails"
+      "courses/lesson-thumbnails"
     );
     thumbnailUrl = uploadedThumb.url;
-    thumbnailPublicId = uploadedThumb.publicId;
+    thumbnailKey = uploadedThumb.key;
   }
 
   if (files.document && files.document[0]) {
-    const uploadedDoc = await uploadDocumentToCloudinary(
+    const uploadedDoc = await uploadDocumentToS3(
       files.document[0].path,
-      "course-documents"
+      "courses/documents"
     );
     documentUrl = uploadedDoc.url;
-    documentPublicId = uploadedDoc.publicId;
+    documentKey = uploadedDoc.key;
   }
 
   let modIdx = moduleIndex !== undefined ? Number(moduleIndex) : -1;
@@ -280,13 +280,16 @@ const addLesson = async (courseId, adminId, lessonData, files = {}) => {
     description: description || "",
     order: order ? Number(order) : targetModule.lessons.length + 1,
     videoUrl,
-    cloudinaryPublicId,
+    videoKey,
+    cloudinaryPublicId: videoKey,
     thumbnailUrl,
-    thumbnailPublicId,
+    thumbnailKey,
+    thumbnailPublicId: thumbnailKey,
     duration,
     isPreview: Boolean(isPreview === "true" || isPreview === true),
     documentUrl,
-    documentPublicId,
+    documentKey,
+    documentPublicId: documentKey,
   };
 
   targetModule.lessons.push(newLesson);
@@ -332,38 +335,38 @@ const updateLesson = async (
     );
 
   if (files.video && files.video[0]) {
-    if (targetLesson.cloudinaryPublicId) {
-      await deleteFromCloudinary(targetLesson.cloudinaryPublicId, "video");
-    }
-    const uploadedVideo = await uploadVideoToCloudinary(files.video[0].path);
+    const oldKey = targetLesson.videoKey || targetLesson.cloudinaryPublicId;
+    const uploadedVideo = await uploadVideoToS3(files.video[0].path, "courses/lessons");
     targetLesson.videoUrl = uploadedVideo.url;
-    targetLesson.cloudinaryPublicId = uploadedVideo.publicId;
+    targetLesson.videoKey = uploadedVideo.key;
+    targetLesson.cloudinaryPublicId = uploadedVideo.key;
     targetLesson.duration = uploadedVideo.duration || 0;
+    if (oldKey) await safeDeleteFromS3(oldKey);
   }
 
   const thumbFile = (files.thumbnail && files.thumbnail[0]) || (files.lessonThumbnail && files.lessonThumbnail[0]);
   if (thumbFile) {
-    if (targetLesson.thumbnailPublicId) {
-      await deleteFromCloudinary(targetLesson.thumbnailPublicId, "image");
-    }
-    const uploadedThumb = await uploadImageToCloudinary(
+    const oldKey = targetLesson.thumbnailKey || targetLesson.thumbnailPublicId;
+    const uploadedThumb = await uploadImageToS3(
       thumbFile.path,
-      "lesson-thumbnails"
+      "courses/lesson-thumbnails"
     );
     targetLesson.thumbnailUrl = uploadedThumb.url;
-    targetLesson.thumbnailPublicId = uploadedThumb.publicId;
+    targetLesson.thumbnailKey = uploadedThumb.key;
+    targetLesson.thumbnailPublicId = uploadedThumb.key;
+    if (oldKey) await safeDeleteFromS3(oldKey);
   }
 
   if (files.document && files.document[0]) {
-    if (targetLesson.documentPublicId) {
-      await deleteFromCloudinary(targetLesson.documentPublicId, "raw");
-    }
-    const uploadedDoc = await uploadDocumentToCloudinary(
+    const oldKey = targetLesson.documentKey || targetLesson.documentPublicId;
+    const uploadedDoc = await uploadDocumentToS3(
       files.document[0].path,
-      "course-documents"
+      "courses/documents"
     );
     targetLesson.documentUrl = uploadedDoc.url;
-    targetLesson.documentPublicId = uploadedDoc.publicId;
+    targetLesson.documentKey = uploadedDoc.key;
+    targetLesson.documentPublicId = uploadedDoc.key;
+    if (oldKey) await safeDeleteFromS3(oldKey);
   }
 
   await course.save();
@@ -381,15 +384,12 @@ const deleteLesson = async (courseId, adminId, lessonId) => {
   for (const mod of course.modules) {
     const lesson = mod.lessons.id(lessonId);
     if (lesson) {
-      if (lesson.cloudinaryPublicId) {
-        await deleteFromCloudinary(lesson.cloudinaryPublicId, "video");
-      }
-      if (lesson.thumbnailPublicId) {
-        await deleteFromCloudinary(lesson.thumbnailPublicId, "image");
-      }
-      if (lesson.documentPublicId) {
-        await deleteFromCloudinary(lesson.documentPublicId, "raw");
-      }
+      if (lesson.videoKey) await safeDeleteFromS3(lesson.videoKey);
+      if (lesson.cloudinaryPublicId) await safeDeleteFromS3(lesson.cloudinaryPublicId);
+      if (lesson.thumbnailKey) await safeDeleteFromS3(lesson.thumbnailKey);
+      if (lesson.thumbnailPublicId) await safeDeleteFromS3(lesson.thumbnailPublicId);
+      if (lesson.documentKey) await safeDeleteFromS3(lesson.documentKey);
+      if (lesson.documentPublicId) await safeDeleteFromS3(lesson.documentPublicId);
       mod.lessons.pull(lessonId);
       foundLesson = true;
       break;

@@ -3,9 +3,9 @@ const Video = require("./video.model");
 const User = require("../user/user.model");
 const ApiError = require("../../utils/ApiError");
 const {
-  uploadVideoToCloudinary,
-  deleteFromCloudinary,
-} = require("../../utils/cloudinaryUpload");
+  uploadVideoToS3,
+  safeDeleteFromS3,
+} = require("../../utils/s3Upload");
 const { getClient } = require("../../config/redis");
 const { cleanText } = require("../../utils/profanityFilter");
 const settingsService = require("../settings/settings.service");
@@ -54,26 +54,12 @@ const uploadPitch = async (founderId, file, body) => {
 
                                                                                       
 
-  const uploaded = await uploadVideoToCloudinary(file.path);
+  const uploaded = await uploadVideoToS3(file.path, "videos/pitches", {
+    minDuration: MIN_DURATION,
+    maxDuration: MAX_DURATION,
+  });
 
-                      
-  const dur = Math.round(uploaded.duration || 0);
-  if (dur < MIN_DURATION || dur > MAX_DURATION) {
-    await deleteFromCloudinary(uploaded.publicId, "video");
-    throw new ApiError(
-      400,
-      `Video must be between ${MIN_DURATION} and ${MAX_DURATION} seconds (got ${dur}s)`,
-    );
-  }
-
-                                                    
-  const hlsUrl = uploaded.url.replace(/\.[^.]+$/, ".m3u8");
-
-                                                         
-  const thumbnailUrl = uploaded.url
-    .replace("/video/upload/", "/video/upload/so_1,w_640,h_360,c_fill/")
-    .replace(/\.[^.]+$/, ".jpg");
-
+  const dur = uploaded.duration || 0;
   const expiresAt = new Date(Date.now() + expiryDays * 24 * 60 * 60 * 1000);
 
   const filterOn = settings.profanityFilterEnabled !== false;
@@ -86,9 +72,12 @@ const uploadPitch = async (founderId, file, body) => {
       ? cleanText(body.description || "", extraWords)
       : body.description || "",
     videoUrl: uploaded.url,
-    hlsUrl,
-    thumbnailUrl,
-    cloudinaryPublicId: uploaded.publicId,
+    hlsUrl: uploaded.hlsUrl || uploaded.url,
+    thumbnailUrl: uploaded.thumbnailUrl || uploaded.url,
+    cloudinaryPublicId: uploaded.key,
+    videoKey: uploaded.key,
+    hlsKey: uploaded.hlsKey || "",
+    thumbnailKey: uploaded.thumbnailKey || "",
     duration: dur,
     industry: body.industry || founder.industry,
     fundingStage: body.fundingStage || founder.fundingStage,
@@ -661,9 +650,12 @@ const updateVideo = async (videoId, founderId, updates) => {
 const deleteVideo = async (videoId, founderId) => {
   const video = await Video.findOne({ _id: videoId, founderId });
   if (!video) throw new ApiError(404, "Video not found");
-  if (video.cloudinaryPublicId) {
-    await deleteFromCloudinary(video.cloudinaryPublicId, "video");
-  }
+  
+  if (video.videoKey) await safeDeleteFromS3(video.videoKey);
+  if (video.hlsKey) await safeDeleteFromS3(video.hlsKey);
+  if (video.thumbnailKey) await safeDeleteFromS3(video.thumbnailKey);
+  if (video.cloudinaryPublicId) await safeDeleteFromS3(video.cloudinaryPublicId);
+
   await video.deleteOne();
   await User.findByIdAndUpdate(founderId, { $unset: { activePitchId: 1 } });
   await invalidateFeedCache();

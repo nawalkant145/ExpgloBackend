@@ -7,12 +7,15 @@ const lessonSchema = new mongoose.Schema(
     order: { type: Number, default: 1 },
     videoUrl: { type: String, default: "" },
     cloudinaryPublicId: { type: String, default: "" },
+    videoKey: { type: String, default: "" },
     thumbnailUrl: { type: String, default: "" },
     thumbnailPublicId: { type: String, default: "" },
+    thumbnailKey: { type: String, default: "" },
     duration: { type: Number, default: 0 },              
     isPreview: { type: Boolean, default: false },
     documentUrl: { type: String, default: "" },
     documentPublicId: { type: String, default: "" },
+    documentKey: { type: String, default: "" },
   },
   { timestamps: true }
 );
@@ -46,8 +49,10 @@ const courseSchema = new mongoose.Schema(
     price: { type: Number, default: 0, min: 0 },
     thumbnailUrl: { type: String, default: "" },
     thumbnailPublicId: { type: String, default: "" },
+    thumbnailKey: { type: String, default: "" },
     previewVideoUrl: { type: String, default: "" },
     previewVideoPublicId: { type: String, default: "" },
+    previewVideoKey: { type: String, default: "" },
     status: {
       type: String,
       enum: ["draft", "published", "archived", "deleted"],

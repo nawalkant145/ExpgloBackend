@@ -1,10 +1,11 @@
-const cloudinary = require("cloudinary").v2;
+// Deprecated: Cloudinary storage has been migrated to AWS S3.
+// Re-exporting S3 client configuration for backward compatibility.
+const aws = require("./aws");
 
-cloudinary.config({
-  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-  api_key: process.env.CLOUDINARY_API_KEY,
-  api_secret: process.env.CLOUDINARY_API_SECRET,
-  secure: true,
-});
-
-module.exports = cloudinary;
+module.exports = {
+  config: () => console.warn("⚠️ [Deprecation] Cloudinary is migrated to AWS S3. Use src/config/aws.js."),
+  v2: {
+    config: () => console.warn("⚠️ [Deprecation] Cloudinary is migrated to AWS S3. Use src/config/aws.js."),
+  },
+  aws,
+};

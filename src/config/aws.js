@@ -225,6 +225,32 @@ const UPLOAD_CONFIG = {
     maxSizeBytes: 50 * 1024 * 1024,        
     isPrivate: false,
   },
+  pitchVideo: {
+    folder: "videos/pitches",
+    allowedMimeTypes: ["video/mp4", "video/quicktime", "video/webm", "video/x-matroska"],
+    maxSizeBytes: 200 * 1024 * 1024,
+    isPrivate: false,
+    requiredRoles: ["founder", "admin"],
+  },
+  post: {
+    folder: "posts/images",
+    allowedMimeTypes: ["image/jpeg", "image/png", "image/webp"],
+    maxSizeBytes: 10 * 1024 * 1024,
+    isPrivate: false,
+  },
+  dealRoom: {
+    folder: "deal-room/documents",
+    allowedMimeTypes: [
+      "image/jpeg",
+      "image/png",
+      "image/webp",
+      "application/pdf",
+      "application/msword",
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ],
+    maxSizeBytes: 25 * 1024 * 1024,
+    isPrivate: true,
+  },
 };
 
                                                                                      
@@ -525,6 +551,9 @@ const streamFromS3 = async (s3Key) => {
     throw new ApiError(404, `File not found in S3: ${err.message}`);
   }
 };
+
+// Auto-initialize S3 storage client on module import
+initialize();
 
 module.exports = {
   initialize,

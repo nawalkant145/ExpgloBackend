@@ -42,6 +42,7 @@ const userSchema = new mongoose.Schema(
     },
     avatar: { type: String, default: "" },
     avatarPublicId: { type: String, default: "" },
+    avatarKey: { type: String, default: "" },
     phone: {
       type: String,
       default: "",
@@ -133,6 +134,7 @@ const userSchema = new mongoose.Schema(
       default: "",
     },
     pitchDeck: { type: String, default: "" },
+    pitchDeckKey: { type: String, default: "" },
     website: { type: String, default: "" },
     linkedIn: { type: String, default: "" },
     profileCompleteness: { type: Number, default: 20 },

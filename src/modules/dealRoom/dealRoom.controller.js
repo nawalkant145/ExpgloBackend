@@ -2,7 +2,7 @@ const asyncHandler = require("../../utils/asyncHandler");
 const ApiResponse = require("../../utils/ApiResponse");
 const ApiError = require("../../utils/ApiError");
 const dealRoomService = require("./dealRoom.service");
-const { uploadDocumentToCloudinary } = require("../../utils/cloudinaryUpload");
+const { uploadDocumentToS3 } = require("../../utils/s3Upload");
 
 const createDealRoom = asyncHandler(async (req, res) => {
   const dealRoom = await dealRoomService.createDealRoom(req.user, req.body);
@@ -33,13 +33,15 @@ const updateStage = asyncHandler(async (req, res) => {
 
 const uploadDocument = asyncHandler(async (req, res) => {
   let url = req.body.url;
+  let key = "";
   const name = req.body.name || req.file?.originalname || "Uploaded Document";
   const category = req.body.category || "other";
   const notes = req.body.notes || "";
 
   if (req.file) {
-    const uploadRes = await uploadDocumentToCloudinary(req.file.path, "deal-room-docs");
+    const uploadRes = await uploadDocumentToS3(req.file.path, `deal-room/documents/${req.params.id}`, true);
     url = uploadRes.url;
+    key = uploadRes.key;
   }
 
   if (!url) throw new ApiError(400, "Document URL or file is required");
@@ -48,6 +50,7 @@ const uploadDocument = asyncHandler(async (req, res) => {
     category,
     name,
     url,
+    key,
     notes,
   });
 

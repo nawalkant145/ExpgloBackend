@@ -54,11 +54,13 @@ const messageSchema = new mongoose.Schema(
     type: { type: String, default: "text" },                              
     attachment: {
       url: { type: String, default: "" },
+      key: { type: String, default: "" },
       name: { type: String, default: "" },
       size: { type: Number, default: 0 },
       mimeType: { type: String, default: "" },
     },
     fileUrl: { type: String, default: "" },                              
+    fileKey: { type: String, default: "" },
     status: {
       type: String,
       enum: ["sent", "delivered", "seen"],

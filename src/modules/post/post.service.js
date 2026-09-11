@@ -2,7 +2,7 @@ const mongoose = require("mongoose");
 const Post = require("./post.model");
 const User = require("../user/user.model");
 const ApiError = require("../../utils/ApiError");
-const cloudinary = require("../../config/cloudinary");
+const { uploadImageToS3, safeDeleteManyFromS3 } = require("../../utils/s3Upload");
 const { cleanText } = require("../../utils/profanityFilter");
 const settingsService = require("../settings/settings.service");
 const {
@@ -90,22 +90,22 @@ const createPost = async (userId, files, body, userRole) => {
 
                                 
   let imageUrls = [];
+  let imageKeys = [];
   if (files?.length > 0) {
     if (files.length > MAX_IMAGES) {
       throw new ApiError(400, `Max ${MAX_IMAGES} images allowed`);
     }
     const uploads = await Promise.all(
       files.map((f) =>
-        cloudinary.uploader.upload(f.path || f.buffer?.toString("base64"), {
-          folder: "posts",
-          resource_type: "image",
-          transformation: [
-            { width: 1080, height: 1080, crop: "limit", quality: "auto" },
-          ],
+        uploadImageToS3(f.path, `posts/images/${userId}`, {
+          maxWidth: 1080,
+          maxHeight: 1080,
+          quality: 80,
         }),
       ),
     );
-    imageUrls = uploads.map((u) => u.secure_url);
+    imageUrls = uploads.map((u) => u.url);
+    imageKeys = uploads.map((u) => u.key);
   }
 
   const sectorsArray = targetSectors
@@ -125,6 +125,7 @@ const createPost = async (userId, files, body, userRole) => {
     authorId: userId,
     type: type || (imageUrls.length > 0 ? "images" : "text"),
     images: imageUrls,
+    imageKeys,
     caption:
       settings.profanityFilterEnabled !== false
         ? cleanText(caption || "", settings.customBannedWords || [])

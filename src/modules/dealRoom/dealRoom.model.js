@@ -55,6 +55,7 @@ const dealRoomSchema = new mongoose.Schema(
         },
         name: { type: String, required: true },
         url: { type: String, required: true },
+        key: { type: String, default: "" },
         uploadedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
         uploadedAt: { type: Date, default: Date.now },
         status: {
