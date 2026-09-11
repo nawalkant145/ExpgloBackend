@@ -44,17 +44,23 @@ const createPost = async (userId, files, body, userRole) => {
   } = body;
 
                                                                                              
+  const hasBodyImages =
+    (Array.isArray(body.images) && body.images.length > 0) ||
+    (Array.isArray(body.imageKeys) && body.imageKeys.length > 0) ||
+    (typeof body.images === "string" && body.images.trim().length > 0) ||
+    (typeof body.imageKeys === "string" && body.imageKeys.trim().length > 0);
+
   if (userRole === "investor") {
-    const postType = type || (files?.length > 0 ? "images" : "text");
+    const postType = type || (files?.length > 0 || hasBodyImages ? "images" : "text");
     if (postType === "text") {
       if (!caption || !caption.trim()) {
         throw new ApiError(400, "Thought section requires text content");
       }
-      if (files?.length > 0) {
+      if (files?.length > 0 || hasBodyImages) {
         throw new ApiError(400, "Thought section cannot include images");
       }
     } else if (postType === "images") {
-      if (!files || files.length === 0) {
+      if ((!files || files.length === 0) && !hasBodyImages) {
         throw new ApiError(400, "Images section requires at least one image file");
       }
     } else if (postType === "investment_intent" || postType === "intent") {
@@ -83,12 +89,10 @@ const createPost = async (userId, files, body, userRole) => {
     }
   }
 
-                                                         
-  if (type === "text" && files?.length > 0) {
+  if (type === "text" && (files?.length > 0 || hasBodyImages)) {
     throw new ApiError(400, "Text posts cannot include images");
   }
 
-                                
   let imageUrls = [];
   let imageKeys = [];
   if (files?.length > 0) {
@@ -106,6 +110,28 @@ const createPost = async (userId, files, body, userRole) => {
     );
     imageUrls = uploads.map((u) => u.url);
     imageKeys = uploads.map((u) => u.key);
+  } else if (hasBodyImages) {
+    const rawImages = body.images || body.imageKeys;
+    const imgArray = Array.isArray(rawImages) ? rawImages : [rawImages];
+    if (imgArray.length > MAX_IMAGES) {
+      throw new ApiError(400, `Max ${MAX_IMAGES} images allowed`);
+    }
+    const bucket = process.env.AWS_S3_BUCKET || "expglofund-storage";
+    const region = process.env.AWS_REGION || "ap-south-1";
+
+    for (const img of imgArray) {
+      if (typeof img === "string" && img.trim()) {
+        const clean = img.trim();
+        if (clean.startsWith("http://") || clean.startsWith("https://")) {
+          imageUrls.push(clean);
+          const keyMatch = clean.match(/amazonaws\.com\/(.+)$/);
+          imageKeys.push(keyMatch ? keyMatch[1] : clean);
+        } else {
+          imageKeys.push(clean);
+          imageUrls.push(`https://${bucket}.s3.${region}.amazonaws.com/${clean}`);
+        }
+      }
+    }
   }
 
   const sectorsArray = targetSectors
