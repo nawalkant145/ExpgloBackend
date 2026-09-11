@@ -26,16 +26,16 @@ app.use(helmet());
 const DEFAULT_ORIGINS = [
   "http://localhost:5173",
   "http://localhost:3000",
+  "https://expglofund.com",
+  "https://www.expglofund.com",
   "https://expglofrontend.netlify.app",
   "https://expglofunds.netlify.app",
   "https://expglobusiness.com",
   "https://www.expglobusiness.com",
   "https://expglofund.web.app",
   "https://expglofund.firebaseapp.com",
-                               
   "https://fundfrontend-production.up.railway.app",
-                                                       
-  "https://fund-frontend-ctlw.vercel.app"
+  "https://fund-frontend-ctlw.vercel.app",
 ];
 
 const allowedOrigins = (process.env.ALLOWED_ORIGINS || "")

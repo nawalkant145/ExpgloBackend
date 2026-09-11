@@ -24,8 +24,9 @@ const PITCH_EXPIRY_DAYS = 30;
 const FEED_TTL = 5 * 60;         
 const FEED_PAGE_SIZE = 5;
 
-const uploadPitch = async (founderId, file, body) => {
-  if (!file) throw new ApiError(400, "Video file required");
+const uploadPitch = async (founderId, file, body = {}) => {
+  const hasBodyVideo = body.videoKey || body.videoUrl || body.s3Key;
+  if (!file && !hasBodyVideo) throw new ApiError(400, "Video file or videoKey required");
 
   const settings = await settingsService.getSettings().catch(() => ({}));
   if (settings.uploadsEnabled === false) {
@@ -52,16 +53,49 @@ const uploadPitch = async (founderId, file, body) => {
     throw new ApiError(400, `Max ${maxPitches} active pitches allowed`);
   }
 
-                                                                                      
+  let videoUrl = "";
+  let hlsUrl = "";
+  let thumbnailUrl = "";
+  let videoKey = "";
+  let hlsKey = "";
+  let thumbnailKey = "";
+  let dur = Number(body.duration) || 0;
 
-  const uploaded = await uploadVideoToS3(file.path, "videos/pitches", {
-    minDuration: MIN_DURATION,
-    maxDuration: MAX_DURATION,
-  });
+  if (file) {
+    const uploaded = await uploadVideoToS3(file.path, "videos/pitches", {
+      minDuration: MIN_DURATION,
+      maxDuration: MAX_DURATION,
+    });
+    videoUrl = uploaded.url;
+    hlsUrl = uploaded.hlsUrl || uploaded.url;
+    thumbnailUrl = uploaded.thumbnailUrl || uploaded.url;
+    videoKey = uploaded.key;
+    hlsKey = uploaded.hlsKey || "";
+    thumbnailKey = uploaded.thumbnailKey || "";
+    dur = uploaded.duration || dur;
+  } else {
+    const bucket = process.env.AWS_S3_BUCKET || "expglofund-storage";
+    const region = process.env.AWS_REGION || "ap-south-1";
 
-  const dur = uploaded.duration || 0;
+    const rawKey = body.videoKey || body.s3Key || "";
+    const rawUrl = body.videoUrl || "";
+
+    if (rawUrl) {
+      videoUrl = rawUrl;
+      const keyMatch = rawUrl.match(/amazonaws\.com\/(.+)$/);
+      videoKey = keyMatch ? keyMatch[1] : rawUrl;
+    } else {
+      videoKey = rawKey;
+      videoUrl = `https://${bucket}.s3.${region}.amazonaws.com/${rawKey}`;
+    }
+
+    hlsUrl = body.hlsUrl || videoUrl;
+    thumbnailUrl = body.thumbnailUrl || videoUrl;
+    hlsKey = body.hlsKey || "";
+    thumbnailKey = body.thumbnailKey || "";
+  }
+
   const expiresAt = new Date(Date.now() + expiryDays * 24 * 60 * 60 * 1000);
-
   const filterOn = settings.profanityFilterEnabled !== false;
   const extraWords = settings.customBannedWords || [];
 
@@ -71,13 +105,13 @@ const uploadPitch = async (founderId, file, body) => {
     description: filterOn
       ? cleanText(body.description || "", extraWords)
       : body.description || "",
-    videoUrl: uploaded.url,
-    hlsUrl: uploaded.hlsUrl || uploaded.url,
-    thumbnailUrl: uploaded.thumbnailUrl || uploaded.url,
-    cloudinaryPublicId: uploaded.key,
-    videoKey: uploaded.key,
-    hlsKey: uploaded.hlsKey || "",
-    thumbnailKey: uploaded.thumbnailKey || "",
+    videoUrl,
+    hlsUrl,
+    thumbnailUrl,
+    cloudinaryPublicId: videoKey,
+    videoKey,
+    hlsKey,
+    thumbnailKey,
     duration: dur,
     industry: body.industry || founder.industry,
     fundingStage: body.fundingStage || founder.fundingStage,
@@ -590,6 +624,9 @@ const getMatchingInvestorIntents = async (requestingUserId) => {
 };
 
 const getVideoById = async (videoId, userId) => {
+  if (!mongoose.Types.ObjectId.isValid(videoId)) {
+    throw new ApiError(400, `Invalid ID: ${videoId}`);
+  }
   const video = await Video.findById(videoId)
     .populate(
       "founderId",
@@ -621,6 +658,9 @@ const getVideoById = async (videoId, userId) => {
 };
 
 const updateVideo = async (videoId, founderId, updates) => {
+  if (!mongoose.Types.ObjectId.isValid(videoId)) {
+    throw new ApiError(400, `Invalid ID: ${videoId}`);
+  }
   const allowed = [
     "title",
     "description",
@@ -648,6 +688,9 @@ const updateVideo = async (videoId, founderId, updates) => {
 };
 
 const deleteVideo = async (videoId, founderId) => {
+  if (!mongoose.Types.ObjectId.isValid(videoId)) {
+    throw new ApiError(400, `Invalid ID: ${videoId}`);
+  }
   const video = await Video.findOne({ _id: videoId, founderId });
   if (!video) throw new ApiError(404, "Video not found");
   
@@ -662,6 +705,9 @@ const deleteVideo = async (videoId, founderId) => {
 };
 
 const likeVideo = async (videoId, investorId) => {
+  if (!mongoose.Types.ObjectId.isValid(videoId)) {
+    throw new ApiError(400, `Invalid ID: ${videoId}`);
+  }
   const video = await Video.findById(videoId);
   if (!video) throw new ApiError(404, "Video not found");
 
@@ -737,6 +783,9 @@ const likeVideo = async (videoId, investorId) => {
 };
 
 const saveVideo = async (videoId, investorId) => {
+  if (!mongoose.Types.ObjectId.isValid(videoId)) {
+    throw new ApiError(400, `Invalid ID: ${videoId}`);
+  }
   const video = await Video.findById(videoId);
   if (!video) throw new ApiError(404, "Video not found");
 
@@ -809,6 +858,9 @@ const saveVideo = async (videoId, investorId) => {
 };
 
 const markNotInterested = async (videoId, investorId) => {
+  if (!mongoose.Types.ObjectId.isValid(videoId)) {
+    throw new ApiError(400, `Invalid ID: ${videoId}`);
+  }
   const uid = toObjectId(investorId);
   const uidStr = investorId.toString();
 
@@ -830,6 +882,9 @@ const markNotInterested = async (videoId, investorId) => {
 };
 
 const logView = async (videoId, investorId, watchedSeconds = 0) => {
+  if (!mongoose.Types.ObjectId.isValid(videoId)) {
+    throw new ApiError(400, `Invalid ID: ${videoId}`);
+  }
   const video = await Video.findById(videoId);
   if (!video) throw new ApiError(404, "Video not found");
 
@@ -941,6 +996,9 @@ const enrichWithCommentCounts = async (videos, userId) => {
 };
 
 const getAnalytics = async (videoId, founderId) => {
+  if (!mongoose.Types.ObjectId.isValid(videoId)) {
+    throw new ApiError(400, `Invalid ID: ${videoId}`);
+  }
   const video = await Video.findOne({ _id: videoId, founderId });
   if (!video) throw new ApiError(404, "Video not found");
 
@@ -994,6 +1052,9 @@ const getAnalytics = async (videoId, founderId) => {
 };
 
 const renewPitch = async (videoId, founderId) => {
+  if (!mongoose.Types.ObjectId.isValid(videoId)) {
+    throw new ApiError(400, `Invalid ID: ${videoId}`);
+  }
   const video = await Video.findOne({ _id: videoId, founderId });
   if (!video) throw new ApiError(404, "Video not found");
   video.expiresAt = new Date(
@@ -1163,6 +1224,9 @@ const searchVideos = async ({
 };
 
 const togglePause = async (videoId, founderId) => {
+  if (!mongoose.Types.ObjectId.isValid(videoId)) {
+    throw new ApiError(400, `Invalid ID: ${videoId}`);
+  }
   const video = await Video.findOne({ _id: videoId, founderId });
   if (!video) throw new ApiError(404, "Video not found");
   if (video.status === "active") video.status = "paused";

@@ -8,10 +8,12 @@ const upload = asyncHandler(async (req, res) => {
   if (!title || title.trim().length < 3) {
     throw new ApiError(400, "Title required (min 3 chars)");
   }
-  if (!req.file) throw new ApiError(400, "Video file required");
+  if (!req.file && !req.body.videoKey && !req.body.videoUrl && !req.body.s3Key) {
+    throw new ApiError(400, "Video file or pre-uploaded videoKey is required");
+  }
   const video = await videoService.uploadPitch(
     req.user._id,
-    req.file,
+    req.file || null,
     req.body,
   );
   res.status(201).json(new ApiResponse(201, { video }, "Pitch uploaded"));
