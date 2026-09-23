@@ -395,7 +395,9 @@ userSchema.methods.isProActive = function () {
     new Date(this.subscription.expiresAt) > new Date();
 
   if (!activeStatus) return false;
-  return ["growth", "scale", "elite", "pro"].includes(this.subscription.plan);
+  return ["growth", "scale", "elite", "pro", "investor-pro"].includes(
+    this.subscription.plan,
+  );
 };
 
 userSchema.methods.getBadgeInfo = function () {

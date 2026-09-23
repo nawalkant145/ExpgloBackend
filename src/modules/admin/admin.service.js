@@ -1047,6 +1047,57 @@ const resolveReport = async (
     { new: true },
   );
   if (!r) throw new ApiError(404, "Report not found");
+
+  const action = String(actionTaken || "").toLowerCase().trim();
+
+  // Apply action to reported video pitch
+  if (r.reportedVideo) {
+    if (["remove", "delete", "reject", "rejected", "removed"].some((a) => action.includes(a))) {
+      await Video.findByIdAndUpdate(r.reportedVideo, {
+        status: "rejected",
+        isDeleted: true,
+        rejectionReason: `Report resolved by admin (${actionTaken})`,
+      });
+      try {
+        const { invalidateFeedCache } = require("../video/video.service");
+        await invalidateFeedCache();
+      } catch {}
+    } else if (["pause", "paused", "hide", "hidden"].some((a) => action.includes(a))) {
+      await Video.findByIdAndUpdate(r.reportedVideo, {
+        status: "paused",
+      });
+      try {
+        const { invalidateFeedCache } = require("../video/video.service");
+        await invalidateFeedCache();
+      } catch {}
+    } else if (["approve", "approved", "dismiss", "dismissed", "keep", "active"].some((a) => action.includes(a))) {
+      await Video.findByIdAndUpdate(r.reportedVideo, {
+        status: "active",
+        isDeleted: false,
+        reportCount: 0,
+      });
+      try {
+        const { invalidateFeedCache } = require("../video/video.service");
+        await invalidateFeedCache();
+      } catch {}
+    }
+  }
+
+  // Apply action to reported user if ban/suspend specified
+  if (r.reportedUser) {
+    if (action.includes("ban")) {
+      await User.findByIdAndUpdate(r.reportedUser, {
+        isBanned: true,
+        banReason: `Banned via report: ${actionTaken}`,
+      });
+    } else if (action.includes("suspend")) {
+      await User.findByIdAndUpdate(r.reportedUser, {
+        suspendedUntil: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+        suspensionReason: `Suspended via report: ${actionTaken}`,
+      });
+    }
+  }
+
   await audit.log({
     actorId: adminId,
     action: "RESOLVE_REPORT",

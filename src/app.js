@@ -89,6 +89,23 @@ app.use(express.urlencoded({ extended: true, limit: "10mb" }));
 app.use(cookieParser(process.env.COOKIE_SECRET));
 app.use("/uploads", express.static(UPLOADS_DIR));
 
+// S3 Cloud Storage Fallback for files requested via /uploads/...
+app.get("/uploads/*", async (req, res, next) => {
+  try {
+    const { isCloudStorageEnabled, getPresignedUrl } = require("./config/aws");
+    const relativePath = req.params[0];
+    const s3Key = `uploads/${relativePath}`;
+
+    if (isCloudStorageEnabled()) {
+      const redirectUrl = await getPresignedUrl(s3Key, 3600);
+      return res.redirect(redirectUrl);
+    }
+  } catch (err) {
+    console.warn(`S3 file redirect failed for ${req.originalUrl}:`, err.message);
+  }
+  next();
+});
+
                                                   
 app.use(mongoSanitize());
 app.use(hpp());

@@ -147,15 +147,24 @@ const createPost = async (userId, files, body, userRole) => {
   const validDaysNum = Number(validityDays) || 30;
   const validUntilDate = new Date(Date.now() + validDaysNum * 24 * 60 * 60 * 1000);
 
+  const rawCaption = typeof caption === "string" ? caption : "";
+  const normalizedCaption = rawCaption.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+
+  if (normalizedCaption.length > 2200) {
+    throw new ApiError(400, "Caption cannot exceed 2200 characters");
+  }
+
+  const processedCaption =
+    settings.profanityFilterEnabled !== false
+      ? cleanText(normalizedCaption, settings.customBannedWords || [])
+      : normalizedCaption;
+
   const post = await Post.create({
     authorId: userId,
     type: type || (imageUrls.length > 0 ? "images" : "text"),
     images: imageUrls,
     imageKeys,
-    caption:
-      settings.profanityFilterEnabled !== false
-        ? cleanText(caption || "", settings.customBannedWords || [])
-        : caption || "",
+    caption: processedCaption.slice(0, 2200),
     link: link || "",
     hashtags: hashtags
       ? (typeof hashtags === "string" ? hashtags.split(",") : hashtags).map(
@@ -250,7 +259,14 @@ const updatePost = async (postId, userId, body) => {
   if (post.authorId.toString() !== userId.toString()) {
     throw new ApiError(403, "Not your post");
   }
-  if (body.caption !== undefined) post.caption = body.caption;
+  if (body.caption !== undefined) {
+    const rawCap = typeof body.caption === "string" ? body.caption : "";
+    const normCap = rawCap.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+    if (normCap.length > 2200) {
+      throw new ApiError(400, "Caption cannot exceed 2200 characters");
+    }
+    post.caption = normCap.slice(0, 2200);
+  }
   if (body.link !== undefined) post.link = body.link;
   if (body.hashtags !== undefined) {
     post.hashtags = (
