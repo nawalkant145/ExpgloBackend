@@ -41,6 +41,7 @@ const expressInterest = async (
   }
 
                                                                                            
+  let isNewInvestment = false;
   let inv = await Investment.findOne({
     founderId: resolvedFounderId,
     investorId,
@@ -48,7 +49,7 @@ const expressInterest = async (
   });
 
   if (inv) {
-                                                        
+    // Investment already exists — update fields only
     if (inv.status === "paid" || inv.stage === "completed") {
       throw new ApiError(409, "You have already invested in this startup.", {
         investmentId: inv._id.toString(),
@@ -56,13 +57,14 @@ const expressInterest = async (
       });
     }
 
-                                                                           
+    // Update fields if provided
     if (amount !== undefined) inv.amount = amount;
     if (equity !== undefined) inv.equity = equity;
     if (terms !== undefined) inv.terms = terms;
     await inv.save();
   } else {
-                            
+    // Brand-new investment record
+    isNewInvestment = true;
     try {
       inv = await Investment.create({
         founderId: resolvedFounderId,
@@ -126,22 +128,13 @@ const expressInterest = async (
     equity: freshInv?.equity,
   });
 
-                                                              
-  try {
-    const Notification = require("../notification/notification.model");
-    const notif = require("../notification/notification.service");
 
-    const existingNotif = await Notification.findOne({
-      userId: resolvedFounderId,
-      type: "investment",
-      "data.investmentId": inv._id.toString(),
-      "data.status": "interested",
-    });
+  // Send notification only for brand-new interest expressions
+  if (isNewInvestment) {
+    try {
+      const notif = require("../notification/notification.service");
 
-    let notifDoc = existingNotif;
-
-    if (!existingNotif) {
-      notifDoc = await notif.send(resolvedFounderId, {
+      await notif.send(resolvedFounderId, {
         type: "investment",
         title: "New Investment Interest",
         body: `${investor.name || "An investor"} is interested in investing ₹${Number(
@@ -157,30 +150,17 @@ const expressInterest = async (
           equity: inv.equity,
         },
       });
+
+      console.log("[INTEREST_NOTIFICATION_SENT]", {
+        to: resolvedFounderId.toString(),
+        investmentId: inv._id.toString(),
+        investorName: investor?.name,
+      });
+    } catch (notifErr) {
+      console.error("Error creating interest notification:", notifErr);
     }
-
-    console.log("[FOUNDER_ID_RUNTIME]", {
-      investmentFounderId: inv.founderId.toString(),
-      videoFounderId: resolvedFounderId.toString(),
-      notificationUserId: notifDoc?.userId?.toString(),
-    });
-
-    const notifsInDb = await Notification.find({
-      "data.investmentId": inv._id.toString(),
-    });
-
-    console.log("[NOTIFICATION_DB_RUNTIME]", notifsInDb.map((n) => ({
-      notificationId: n._id.toString(),
-      userId: n.userId.toString(),
-      type: n.type,
-      title: n.title,
-      dataStatus: n.data?.status,
-      dataInvestmentId: n.data?.investmentId,
-      createdAt: n.createdAt,
-      isRead: n.isRead,
-    })));
-  } catch (notifErr) {
-    console.error("Error creating interest notification:", notifErr);
+  } else {
+    console.log("[INTEREST_NOTIFICATION_SKIPPED] Investment already existed, no duplicate notification.");
   }
 
   return inv;

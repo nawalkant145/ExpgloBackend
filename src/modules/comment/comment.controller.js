@@ -15,7 +15,7 @@ const create = asyncHandler(async (req, res) => {
       if (parentComment && parentComment.userId.toString() !== req.user._id.toString()) {
         notif
           .send(parentComment.userId, {
-            type: "system",
+            type: "comment",
             title: `${req.user.name} replied to your comment`,
             body: req.body.text.slice(0, 100),
             data: {
@@ -32,7 +32,7 @@ const create = asyncHandler(async (req, res) => {
       if (video && video.founderId.toString() !== req.user._id.toString()) {
         notif
           .send(video.founderId, {
-            type: "system",
+            type: "comment",
             title: `${req.user.name} commented on your pitch`,
             body: req.body.text.slice(0, 100),
             data: {
@@ -47,7 +47,7 @@ const create = asyncHandler(async (req, res) => {
       if (post && post.authorId.toString() !== req.user._id.toString()) {
         notif
           .send(post.authorId, {
-            type: "system",
+            type: "comment",
             title: `${req.user.name} commented on your post`,
             body: req.body.text.slice(0, 100),
             data: {

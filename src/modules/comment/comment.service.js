@@ -76,13 +76,19 @@ const create = async (userId, { videoId, postId, text, parentId }) => {
     if (!post || post.isDeleted) throw new ApiError(404, "Post not found");
   }
 
+  let targetParentId = parentId || null;
   if (parentId) {
-    const parent = await Comment.findById(parentId);
+    let parent = await Comment.findById(parentId);
     const sameTarget = videoId
       ? parent?.videoId?.toString() === videoId.toString()
       : parent?.postId?.toString() === postId.toString();
     if (!parent || !sameTarget) {
       throw new ApiError(404, "Parent comment not found");
+    }
+    // If replying to a reply, traverse up to the top-level root comment
+    while (parent && parent.parentId) {
+      targetParentId = parent.parentId;
+      parent = await Comment.findById(parent.parentId);
     }
   }
 
@@ -94,14 +100,14 @@ const create = async (userId, { videoId, postId, text, parentId }) => {
     videoId: videoId || null,
     postId: postId || null,
     userId,
-    parentId: parentId || null,
+    parentId: targetParentId,
     text: filterOn ? cleanText(text.trim(), extraWords) : text.trim(),
   });
 
   const { commentCount, replyCount } = await syncTargetCommentCount({
     videoId,
     postId,
-    parentId,
+    parentId: targetParentId,
   });
 
                                                                   
@@ -136,7 +142,7 @@ const create = async (userId, { videoId, postId, text, parentId }) => {
           comment: enrichedComment,
           commentCount,
           replyCount,
-          parentId: parentId ? parentId.toString() : null,
+          parentId: targetParentId ? targetParentId.toString() : null,
         });
         io.emit("pitch:engagement", { videoId: vId, commentCount });
       } else if (postId) {
@@ -146,7 +152,7 @@ const create = async (userId, { videoId, postId, text, parentId }) => {
           comment: enrichedComment,
           commentCount,
           replyCount,
-          parentId: parentId ? parentId.toString() : null,
+          parentId: targetParentId ? targetParentId.toString() : null,
         });
         io.emit("post:engagement", { postId: pId, commentCount });
       }

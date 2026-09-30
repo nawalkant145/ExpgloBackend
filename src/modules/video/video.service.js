@@ -313,7 +313,7 @@ const getFeed = async (investorId, { cursor, limit = FEED_PAGE_SIZE } = {}) => {
             { $unset: ["_founderArr", "prefMatch"] },
           ]);
 
-          const safeFields = ["_id", "name", "username", "avatar", "companyName", "industry", "role", "isVerified"];
+          const safeFields = ["_id", "name", "username", "avatar", "companyName", "industry", "role", "isVerified", "bio", "website", "location", "followersCount", "followingCount"];
           boostedVideos = boostedVideos
             .map((v) => ({
               ...v,
@@ -325,7 +325,7 @@ const getFeed = async (investorId, { cursor, limit = FEED_PAGE_SIZE } = {}) => {
         } else {
           boostedVideos = await Video.find(boostedQuery)
             .sort({ createdAt: -1, _id: -1 })
-            .populate("founderId", "name username avatar companyName industry role isVerified")
+            .populate("founderId", "name username avatar companyName industry role isVerified bio website location followersCount followingCount")
             .lean();
           boostedVideos = boostedVideos.filter((v) => v.founderId && v.founderId._id && v.founderId.name);
         }
@@ -452,7 +452,7 @@ const getFeed = async (investorId, { cursor, limit = FEED_PAGE_SIZE } = {}) => {
       ]);
 
                                                                        
-      const safeFields = ["_id", "name", "username", "avatar", "companyName", "industry", "role", "isVerified"];
+      const safeFields = ["_id", "name", "username", "avatar", "companyName", "industry", "role", "isVerified", "bio", "website", "location", "followersCount", "followingCount"];
       videos = videos
         .map((v) => ({
           ...v,
@@ -466,7 +466,7 @@ const getFeed = async (investorId, { cursor, limit = FEED_PAGE_SIZE } = {}) => {
       videos = await Video.find(baseQuery)
         .sort({ isBoosted: -1, createdAt: -1, _id: -1 })
         .limit(normalLimit + 1)
-        .populate("founderId", "name username avatar companyName industry role isVerified")
+        .populate("founderId", "name username avatar companyName industry role isVerified bio website location followersCount followingCount")
         .lean();
       videos = videos.filter((v) => v.founderId && v.founderId._id && v.founderId.name);
     }
