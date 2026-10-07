@@ -9,26 +9,44 @@ const create = asyncHandler(async (req, res) => {
   const comment = await commentService.create(req.user._id, req.body);
                                                                             
   try {
-    if (req.body.parentId) {
-      const Comment = require("./comment.model");
-      const parentComment = await Comment.findById(req.body.parentId);
-      if (parentComment && parentComment.userId.toString() !== req.user._id.toString()) {
+    const Comment = require("./comment.model");
+    const parentId = req.body.parentId || comment.parentId;
+    let parentComment = null;
+    if (parentId) {
+      parentComment = await Comment.findById(parentId);
+    }
+
+    const videoIdStr = (
+      comment.videoId ||
+      parentComment?.videoId ||
+      req.body.videoId ||
+      ""
+    ).toString();
+    const postIdStr = (
+      comment.postId ||
+      parentComment?.postId ||
+      req.body.postId ||
+      ""
+    ).toString();
+
+    if (parentId && parentComment) {
+      if (parentComment.userId.toString() !== req.user._id.toString()) {
         notif
           .send(parentComment.userId, {
             type: "comment",
             title: `${req.user.name} replied to your comment`,
             body: req.body.text.slice(0, 100),
             data: {
-              videoId: req.body.videoId ? req.body.videoId.toString() : null,
-              postId: req.body.postId ? req.body.postId.toString() : null,
+              videoId: videoIdStr || null,
+              postId: postIdStr || null,
               commentId: comment._id.toString(),
-              parentId: req.body.parentId.toString(),
+              parentId: parentId.toString(),
             },
           })
           .catch(() => {});
       }
-    } else if (req.body.videoId) {
-      const video = await Video.findById(req.body.videoId);
+    } else if (videoIdStr) {
+      const video = await Video.findById(videoIdStr);
       if (video && video.founderId.toString() !== req.user._id.toString()) {
         notif
           .send(video.founderId, {
@@ -36,14 +54,14 @@ const create = asyncHandler(async (req, res) => {
             title: `${req.user.name} commented on your pitch`,
             body: req.body.text.slice(0, 100),
             data: {
-              videoId: video._id.toString(),
+              videoId: videoIdStr,
               commentId: comment._id.toString(),
             },
           })
           .catch(() => {});
       }
-    } else if (req.body.postId) {
-      const post = await Post.findById(req.body.postId);
+    } else if (postIdStr) {
+      const post = await Post.findById(postIdStr);
       if (post && post.authorId.toString() !== req.user._id.toString()) {
         notif
           .send(post.authorId, {
@@ -51,7 +69,7 @@ const create = asyncHandler(async (req, res) => {
             title: `${req.user.name} commented on your post`,
             body: req.body.text.slice(0, 100),
             data: {
-              postId: post._id.toString(),
+              postId: postIdStr,
               commentId: comment._id.toString(),
             },
           })
