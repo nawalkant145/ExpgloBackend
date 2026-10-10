@@ -129,10 +129,12 @@ const expressInterest = async (
   });
 
 
-  // Send notification only for brand-new interest expressions
+  // Send notification to Founder and confirmation to Investor for brand-new interest expressions
   if (isNewInvestment) {
     try {
       const notif = require("../notification/notification.service");
+      const video = videoId ? await Video.findById(videoId).select("title") : null;
+      const pitchTitle = video?.title || "a pitch";
 
       await notif.send(resolvedFounderId, {
         type: "investment",
@@ -150,6 +152,20 @@ const expressInterest = async (
           equity: inv.equity,
         },
       });
+
+      await notif.send(investorId, {
+        type: "investment",
+        title: "Investment Interest Sent",
+        body: `Your interest to invest ₹${Number(inv.amount || 0).toLocaleString("en-IN")} in ${pitchTitle} has been sent to the founder.`,
+        data: {
+          investmentId: inv._id.toString(),
+          founderId: resolvedFounderId.toString(),
+          videoId: (videoId || "").toString(),
+          status: "interested",
+          amount: inv.amount,
+          equity: inv.equity,
+        },
+      }).catch(() => {});
 
       console.log("[INTEREST_NOTIFICATION_SENT]", {
         to: resolvedFounderId.toString(),
@@ -458,6 +474,8 @@ const handleWebhook = async (rawBody, signatureHeader) => {
         try {
           const notif = require("../notification/notification.service");
           const investor = await User.findById(inv.investorId).select("name avatar");
+          const founder = await User.findById(inv.founderId).select("name avatar");
+
           notif.send(inv.founderId, {
             type: "investment",
             title: "New Investment Received",
@@ -476,6 +494,15 @@ const handleWebhook = async (rawBody, signatureHeader) => {
               stage: "completed",
               transactionId: paymentId || `INVST-${inv._id.toString().slice(-6).toUpperCase()}`,
             },
+          }).catch(() => {});
+
+          notif.send(inv.investorId, {
+            type: "investment",
+            title: "Payment successful",
+            body: `Investment of ₹${inv.amount.toLocaleString("en-IN")} to ${
+              founder?.name || "founder"
+            } completed`,
+            data: { investmentId: inv._id.toString() },
           }).catch(() => {});
         } catch {}
       }
