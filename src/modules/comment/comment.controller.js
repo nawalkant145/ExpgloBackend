@@ -29,6 +29,7 @@ const create = asyncHandler(async (req, res) => {
       ""
     ).toString();
 
+    // 1. Notify Parent Comment Author (if reply and not self-reply)
     if (parentId && parentComment) {
       if (parentComment.userId.toString() !== req.user._id.toString()) {
         notif
@@ -45,38 +46,58 @@ const create = asyncHandler(async (req, res) => {
           })
           .catch(() => {});
       }
-    } else if (videoIdStr) {
+    }
+
+    // 2. Notify Pitch Owner (if not commenter and not already notified as parent author)
+    if (videoIdStr) {
       const video = await Video.findById(videoIdStr);
-      if (video && video.founderId.toString() !== req.user._id.toString()) {
+      if (
+        video &&
+        video.founderId.toString() !== req.user._id.toString() &&
+        (!parentComment || parentComment.userId.toString() !== video.founderId.toString())
+      ) {
         notif
           .send(video.founderId, {
             type: "comment",
-            title: `${req.user.name} commented on your pitch`,
+            title: parentId
+              ? `${req.user.name} replied to a comment on your pitch`
+              : `${req.user.name} commented on your pitch`,
             body: req.body.text.slice(0, 100),
             data: {
               videoId: videoIdStr,
               commentId: comment._id.toString(),
+              parentId: parentId ? parentId.toString() : null,
             },
           })
           .catch(() => {});
       }
     } else if (postIdStr) {
+      // 3. Notify Post Author (if not commenter and not already notified as parent author)
       const post = await Post.findById(postIdStr);
-      if (post && post.authorId.toString() !== req.user._id.toString()) {
+      if (
+        post &&
+        post.authorId.toString() !== req.user._id.toString() &&
+        (!parentComment || parentComment.userId.toString() !== post.authorId.toString())
+      ) {
         notif
           .send(post.authorId, {
             type: "comment",
-            title: `${req.user.name} commented on your post`,
+            title: parentId
+              ? `${req.user.name} replied to a comment on your post`
+              : `${req.user.name} commented on your post`,
             body: req.body.text.slice(0, 100),
             data: {
               postId: postIdStr,
               commentId: comment._id.toString(),
+              parentId: parentId ? parentId.toString() : null,
             },
           })
           .catch(() => {});
       }
     }
-  } catch {}
+  } catch (err) {
+    console.error("Failed to send comment notification:", err);
+  }
   res.status(201).json(new ApiResponse(201, { comment }, "Comment posted"));
 });
 
