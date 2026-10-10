@@ -352,6 +352,30 @@ const sendMessage = async ({
   }
   await chat.save();
 
+  // Send Notification to Recipient
+  try {
+    const notifService = require("../notification/notification.service");
+    const User = require("../user/user.model");
+    const sender = await User.findById(senderId).select("name");
+    const notificationText =
+      finalType === "text"
+        ? (bodyText || "").slice(0, 100)
+        : `Sent ${finalType}`;
+
+    await notifService.send(calculatedReceiverId, {
+      type: "message",
+      title: sender?.name || "New message",
+      body: notificationText,
+      data: {
+        chatId: chatId.toString(),
+        senderId: senderId.toString(),
+        messageId: messageDoc._id.toString(),
+      },
+    }).catch(() => {});
+  } catch (notifErr) {
+    console.error("Failed to send chat message notification:", notifErr);
+  }
+
   return { message: populatedMessage, chat };
 };
 
