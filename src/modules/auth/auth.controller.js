@@ -271,7 +271,7 @@ const forgotPassword = asyncHandler(async (req, res) => {
   await authService.forgotPassword(email);
   res
     .status(200)
-    .json(new ApiResponse(200, null, "If account exists, reset link sent"));
+    .json(new ApiResponse(200, null, "Password reset link sent to your email"));
 });
 
 const resetPassword = asyncHandler(async (req, res) => {

@@ -6,7 +6,7 @@ const {
   generateRefreshToken,
   verifyRefreshToken,
 } = require("../../utils/generateToken");
-const { sendEmail, otpEmailHtml } = require("../../utils/sendEmail");
+const { sendEmail, otpEmailHtml, resetPasswordEmailHtml } = require("../../utils/sendEmail");
 const { sendSms } = require("../../utils/sendSms");
 const { generateOtp, hashOtp, compareOtp } = require("../../utils/otp");
 
@@ -482,8 +482,10 @@ const forgotPassword = async (email) => {
                                                                    
   email = (email || "").toLowerCase().trim();
   const user = await User.findOne({ email });
-                                   
-  if (!user) return { sent: true };
+
+  if (!user) {
+    throw new ApiError(404, "No account found with this email address. Please check your email or sign up.");
+  }
 
   const rawToken = crypto.randomBytes(32).toString("hex");
   const tokenHash = crypto.createHash("sha256").update(rawToken).digest("hex");
@@ -495,17 +497,23 @@ const forgotPassword = async (email) => {
     process.env.FRONTEND_URL || "http://localhost:5173"
   }/reset-password?token=${rawToken}&email=${encodeURIComponent(email)}`;
 
-  try {
-    await sendEmail({
-      to: email,
-      subject: "Reset your EXPGLO FUND password",
-      html: `<p>Click the link below to reset your password (valid 30 min):</p><p><a href="${resetUrl}">${resetUrl}</a></p>`,
-      text: `Reset link: ${resetUrl}`,
-    });
-  } catch (err) {
-    console.error("Failed to send password reset email:", err);
-                                                             
+  if (process.env.NODE_ENV !== "production") {
+    console.log(`\n🔑 [RESET PASSWORD LINK] for ${email}:`);
+    console.log(`   ${resetUrl}\n`);
   }
+
+  const mailRes = await sendEmail({
+    to: email,
+    subject: "Reset your EXPGLO FUND password",
+    html: resetPasswordEmailHtml(resetUrl),
+    text: `Reset link: ${resetUrl} (valid 30 minutes)`,
+  });
+
+  if (mailRes && mailRes.success === false) {
+    console.error("❌ Password reset email delivery failed:", mailRes.error);
+    throw new ApiError(500, "Failed to send password reset email. Please try again later or contact support.");
+  }
+
   return { sent: true };
 };
 
