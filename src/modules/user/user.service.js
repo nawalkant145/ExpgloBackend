@@ -206,27 +206,21 @@ const updateProfile = async (userId, updates) => {
   if (!currentUser) throw new ApiError(404, "User not found");
 
   if (sanitized.notificationPrefs && typeof sanitized.notificationPrefs === "object") {
-    const isInvestor = currentUser.role === "investor";
-    const allowedKeys = isInvestor
-      ? [
-          "messages",
-          "investmentUpdates",
-          "savedPitchUpdates",
-          "followedFounders",
-          "pitchRecommendations",
-          "investmentStatus",
-          "weeklyDigest",
-          "accountSecurity",
-        ]
-      : [
-          "likes",
-          "saves",
-          "messages",
-          "investmentInterest",
-          "pitchExpiry",
-          "weeklyDigest",
-          "accountSecurity",
-        ];
+    const allowedKeys = [
+      "comments",
+      "likes",
+      "saves",
+      "messages",
+      "investmentInterest",
+      "investmentUpdates",
+      "savedPitchUpdates",
+      "followedFounders",
+      "pitchRecommendations",
+      "investmentStatus",
+      "pitchExpiry",
+      "weeklyDigest",
+      "accountSecurity",
+    ];
 
     const cleanPrefs = {};
     for (const key of allowedKeys) {
