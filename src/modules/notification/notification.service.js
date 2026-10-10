@@ -26,7 +26,12 @@ const pushFCM = async (fcmToken, { title, body, data = {} }) => {
 const TYPE_TO_PREF = {
   like: "likes",
   save: "saves",
+  comment: "comments",
+  reply: "comments",
+  follow: "followedFounders",
   investment: "investmentInterest",
+  investment_received: "investmentInterest",
+  investment_interest: "investmentInterest",
   investment_update: "investmentUpdates",
   investment_status: "investmentStatus",
   message: "messages",
