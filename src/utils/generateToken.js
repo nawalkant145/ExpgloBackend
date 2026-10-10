@@ -22,7 +22,7 @@ const getRefreshSecret = () => {
 
 const generateAccessToken = (payload) => {
   return jwt.sign(payload, getAccessSecret(), {
-    expiresIn: process.env.JWT_ACCESS_EXPIRY || "15m",
+    expiresIn: process.env.JWT_ACCESS_EXPIRY || "7d",
   });
 };
 
