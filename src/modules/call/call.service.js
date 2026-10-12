@@ -46,12 +46,13 @@ const initiateCall = async (callerId, { receiverId, callType, type, chatId }) =>
   if (!isPhoneVerified(caller) || !isPhoneVerified(receiver)) {
     throw new ApiError(403, "Both users must be phone-verified to call");
   }
-  if (caller.role === "investor" && !caller.isProActive()) {
-    throw new ApiError(
-      403,
-      "Calls are a Pro feature. Upgrade to start audio/video calls.",
-    );
-  }
+  // Subscription check for investor calls/meeting room - commented out
+  // if (caller.role === "investor" && !caller.isProActive()) {
+  //   throw new ApiError(
+  //     403,
+  //     "Calls are a Pro feature. Upgrade to start audio/video calls.",
+  //   );
+  // }
 
                                              
   let chat = null;

@@ -117,6 +117,8 @@ const startChat = async (initiatorId, targetId) => {
   });
 
                                                                            
+  // Subscription check for investor chat quota - commented out
+  /*
   if (initiator.role !== "founder" && !initiator.isProActive()) {
     if (
       !initiator.chatQuotaResetAt ||
@@ -140,6 +142,7 @@ const startChat = async (initiatorId, targetId) => {
       await initiator.save({ validateBeforeSave: false });
     }
   }
+  */
 
   if (!chat) {
     chat = await Chat.create({
@@ -205,7 +208,8 @@ const listChats = async (userId) => {
   chats.forEach((ch) => {
     if (ch.founderId && !ch.founderId.avatar) ch.founderId.avatar = null;
     if (ch.investorId && !ch.investorId.avatar) ch.investorId.avatar = null;
-    const isFounder = ch.founderId?._id?.toString() === userId.toString();
+    const founderIdStr = (ch.founderId?._id || ch.founderId || "").toString();
+    const isFounder = founderIdStr === userId.toString();
     ch.unread = isFounder
       ? ch.unreadCount?.founder || 0
       : ch.unreadCount?.investor || 0;
@@ -525,6 +529,11 @@ const deleteChat = async (chatId, userId) => {
   return { deleted: true };
 };
 
+const getUnreadCount = async (userId) => {
+  const chats = await listChats(userId);
+  return chats.reduce((sum, ch) => sum + (ch.unread || 0), 0);
+};
+
 module.exports = {
   startChat,
   listChats,
@@ -536,4 +545,6 @@ module.exports = {
   getChatMedia,
   markRead,
   deleteChat,
+  getUnreadCount,
 };
+

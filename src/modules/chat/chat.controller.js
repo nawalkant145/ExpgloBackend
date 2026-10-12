@@ -79,6 +79,22 @@ const sendMessage = asyncHandler(async (req, res) => {
       const chatIdStr = req.params.chatId.toString();
       io.to(chatIdStr).emit("new_message", result.message);
       io.to(chatIdStr).emit("receive_message", result.message);
+
+      if (result.message.receiverId) {
+        const receiverIdStr = result.message.receiverId.toString();
+        io.to(receiverIdStr).emit("new_message", result.message);
+        io.to(receiverIdStr).emit("receive_message", result.message);
+
+        chatService
+          .getUnreadCount(result.message.receiverId)
+          .then((unreadTotal) => {
+            io.to(result.message.receiverId.toString()).emit("unread_messages_count", {
+              count: unreadTotal,
+              total: unreadTotal,
+            });
+          })
+          .catch(() => {});
+      }
     }
   } catch (e) {
     console.warn("Socket broadcast warning in sendMessage:", e.message);
@@ -155,6 +171,22 @@ const uploadAttachment = asyncHandler(async (req, res) => {
 
 const markRead = asyncHandler(async (req, res) => {
   const result = await chatService.markRead(req.params.chatId, req.user._id);
+
+  try {
+    const io = getIO();
+    if (io) {
+      chatService
+        .getUnreadCount(req.user._id)
+        .then((unreadTotal) => {
+          io.to(req.user._id.toString()).emit("unread_messages_count", {
+            count: unreadTotal,
+            total: unreadTotal,
+          });
+        })
+        .catch(() => {});
+    }
+  } catch {}
+
   res.json(new ApiResponse(200, result, "Marked read"));
 });
 
@@ -164,13 +196,10 @@ const deleteChat = asyncHandler(async (req, res) => {
 });
 
 const totalUnreadCount = asyncHandler(async (req, res) => {
-  const chats = await chatService.listChats(req.user._id);
-  const total = chats.reduce((sum, ch) => {
-    const isFounder = ch.founderId?._id?.toString() === req.user._id.toString();
-    return sum + (isFounder ? ch.unreadCount.founder : ch.unreadCount.investor);
-  }, 0);
-  res.json(new ApiResponse(200, { total }, "Total unread"));
+  const total = await chatService.getUnreadCount(req.user._id);
+  res.json(new ApiResponse(200, { total, count: total }, "Total unread"));
 });
+
 
 module.exports = {
   startChat,

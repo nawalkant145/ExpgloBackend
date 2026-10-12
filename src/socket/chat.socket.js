@@ -54,17 +54,36 @@ module.exports = (io, socket) => {
         io.to(chatId.toString()).emit("new_message", message);
         io.to(chatId.toString()).emit("receive_message", message);
 
-        const otherId = chat.participants
-          .map((id) => id.toString())
-          .find((id) => id !== socket.userId.toString());
+        const otherId =
+          (message.receiverId?._id || message.receiverId || "").toString() ||
+          (chat.participants || [])
+            .map((id) => (id?._id || id).toString())
+            .find((id) => id !== socket.userId.toString()) ||
+          ((chat.founderId?._id || chat.founderId || "").toString() === socket.userId.toString()
+            ? (chat.investorId?._id || chat.investorId || "").toString()
+            : (chat.founderId?._id || chat.founderId || "").toString());
 
         if (otherId) {
+          // Emit to recipient's personal user room so their TopBar updates even if they are not in the chat room
+          io.to(otherId.toString()).emit("new_message", message);
+          io.to(otherId.toString()).emit("receive_message", message);
+
                                   
           io.to(otherId).emit("message_delivered", {
             messageId: message._id,
             chatId,
             status: "delivered",
           });
+
+          chatService
+            .getUnreadCount(otherId)
+            .then((unreadTotal) => {
+              io.to(otherId.toString()).emit("unread_messages_count", {
+                count: unreadTotal,
+                total: unreadTotal,
+              });
+            })
+            .catch(() => {});
 
           notif
             .send(otherId, {
@@ -110,6 +129,16 @@ module.exports = (io, socket) => {
       socket
         .to(chatId.toString())
         .emit("message_seen", { chatId, userId: socket.userId, status: "seen" });
+
+      chatService
+        .getUnreadCount(socket.userId)
+        .then((unreadTotal) => {
+          io.to(socket.userId.toString()).emit("unread_messages_count", {
+            count: unreadTotal,
+            total: unreadTotal,
+          });
+        })
+        .catch(() => {});
     } catch (e) {
       socket.emit("error", { message: e.message });
     }
@@ -125,6 +154,16 @@ module.exports = (io, socket) => {
           userId: socket.userId,
           status: "seen",
         });
+
+        chatService
+          .getUnreadCount(socket.userId)
+          .then((unreadTotal) => {
+            io.to(socket.userId.toString()).emit("unread_messages_count", {
+              count: unreadTotal,
+              total: unreadTotal,
+            });
+          })
+          .catch(() => {});
       }
     } catch (e) {
       socket.emit("error", { message: e.message });
