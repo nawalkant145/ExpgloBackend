@@ -112,15 +112,48 @@ const initiateCall = async (callerId, { receiverId, callType, type, chatId }) =>
 const accept = async (callId, userId) => {
   const call = await Call.findById(callId);
   if (!call) throw new ApiError(404, "Call not found");
-  if (call.receiverId.toString() !== userId.toString()) {
+
+  const isReceiver = call.receiverId.toString() === userId.toString();
+  const isCaller = call.callerId.toString() === userId.toString();
+
+  if (!isReceiver && !isCaller) {
+    throw new ApiError(403, "Only participants can accept this call");
+  }
+
+  // Idempotent: If call is already accepted, return existing active call session
+  if (call.status === "accepted") {
+    return { call, iceServers: ICE_SERVERS() };
+  }
+
+  // Only the receiver can accept a ringing or initiated call
+  if (!isReceiver) {
     throw new ApiError(403, "Only receiver can accept");
   }
-  if (call.status !== "ringing") {
+
+  if (call.status !== "ringing" && call.status !== "initiated") {
     throw new ApiError(400, `Cannot accept call in status ${call.status}`);
   }
+
   call.status = "accepted";
   call.answeredAt = new Date();
   await call.save();
+
+  // Notify caller via socket if accepted via HTTP API or background event
+  try {
+    const { getIO } = require("../../socket");
+    const io = getIO();
+    if (io) {
+      const iceServers = ICE_SERVERS();
+      io.to(call.callerId.toString()).emit("call_accepted", {
+        callId: call._id,
+        channelName: call.channelName,
+        iceServers,
+      });
+    }
+  } catch (err) {
+    console.error("Error emitting call_accepted via socket:", err);
+  }
+
   return { call, iceServers: ICE_SERVERS() };
 };
 
@@ -204,6 +237,9 @@ const decline = async (callId, userId) => {
   if (!call) throw new ApiError(404, "Call not found");
   if (call.receiverId.toString() !== userId.toString()) {
     throw new ApiError(403, "Only receiver can decline");
+  }
+  if (["declined", "rejected", "ended", "completed", "cancelled", "missed"].includes(call.status)) {
+    return call;
   }
   call.status = "rejected";
   call.endedAt = new Date();
