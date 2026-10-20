@@ -7,6 +7,9 @@ const { authorize } = require("../../middlewares/role.middleware");
 // Public & Optional Auth Routes
 router.get("/passes", optionalAuthenticate, c.getPasses);
 router.get("/upcoming", optionalAuthenticate, c.getUpcomingEvents);
+router.get("/my-bookings", authenticate, c.getMyBookedEvents);
+router.get("/my-events", authenticate, c.getMyBookedEvents);
+router.get("/booked", authenticate, c.getMyBookedEvents);
 router.get("/registration/:registrationId", optionalAuthenticate, c.getRegistrationDetails);
 
 // Event Order & Verification Routes

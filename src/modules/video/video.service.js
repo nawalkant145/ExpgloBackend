@@ -1240,6 +1240,50 @@ const togglePause = async (videoId, founderId) => {
   return enrichVideo(lean, founderId);
 };
 
+const getVideoLikes = async (videoId, { page, limit = 50, cursor } = {}) => {
+  const video = await Video.findById(videoId)
+    .select("likes")
+    .populate({
+      path: "likes",
+      match: { isActive: true, isBanned: false },
+      select: "name username avatar role companyName isVerified bio industry fundingStage investorType headline",
+    })
+    .lean();
+
+  if (!video || video.isDeleted) {
+    throw new ApiError(404, "Pitch not found");
+  }
+
+  const rawUsers = (video.likes || []).filter(
+    (u) => u && typeof u === "object" && u._id,
+  );
+
+  const total = rawUsers.length;
+  const numLimit = Math.min(Number(limit) || 50, 100);
+  let paginated = rawUsers;
+  if (page) {
+    const numPage = Math.max(1, Number(page) || 1);
+    paginated = rawUsers.slice((numPage - 1) * numLimit, numPage * numLimit);
+  } else if (cursor) {
+    const idx = rawUsers.findIndex((u) => u._id.toString() === cursor.toString());
+    if (idx !== -1) {
+      paginated = rawUsers.slice(idx + 1, idx + 1 + numLimit);
+    } else {
+      paginated = rawUsers.slice(0, numLimit);
+    }
+  }
+
+  return {
+    users: paginated,
+    likers: paginated,
+    likes: paginated,
+    list: paginated,
+    total,
+    totalLikes: total,
+    count: paginated.length,
+  };
+};
+
 module.exports = {
   uploadPitch,
   getFeed,
@@ -1260,4 +1304,5 @@ module.exports = {
   renewPitch,
   togglePause,
   invalidateFeedCache,
+  getVideoLikes,
 };

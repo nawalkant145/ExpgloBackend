@@ -1,12 +1,19 @@
 const express = require("express");
 const router = express.Router();
 const c = require("./user.controller");
-const { authenticate } = require("../../middlewares/auth.middleware");
+const { authenticate, optionalAuthenticate } = require("../../middlewares/auth.middleware");
 const {
   uploadImage,
   uploadDocument,
 } = require("../../middlewares/upload.middleware");
 
+// Public / shared profile routes
+router.get("/public/:userId", optionalAuthenticate, c.getPublicProfile);
+router.get("/followers/:userId?", optionalAuthenticate, c.getFollowers);
+router.get("/following/:userId?", optionalAuthenticate, c.getFollowingList);
+router.get("/following-check/:userId", optionalAuthenticate, c.checkFollowing);
+
+// Authenticated user actions
 router.use(authenticate);
 
 router.get("/profile", c.getProfile);
@@ -34,16 +41,12 @@ router.get("/search", c.search);
 router.get("/profile-viewers", c.getProfileViewers);
 router.get("/recommended-startups", c.getRecommendedStartups);
 router.get("/recommended", c.getRecommendedStartups);
-router.get("/public/:userId", c.getPublicProfile);
 
 router.post("/block/:userId", c.blockUser);
 router.delete("/block/:userId", c.unblockUser);
 router.delete("/account", c.deleteAccount);
 
-                
+// Follow toggle requires authentication
 router.post("/follow/:userId", c.followUser);
-router.get("/followers/:userId?", c.getFollowers);
-router.get("/following/:userId?", c.getFollowingList);
-router.get("/following-check/:userId", c.checkFollowing);
 
 module.exports = router;

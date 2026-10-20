@@ -62,7 +62,7 @@ const updateFcmToken = asyncHandler(async (req, res) => {
 
 const getPublicProfile = asyncHandler(async (req, res) => {
   const user = await userService.getPublicProfile(
-    req.user._id,
+    req.user?._id,
     req.params.userId,
   );
   res.json(new ApiResponse(200, { user }, "Public profile"));
@@ -102,7 +102,8 @@ const followUser = asyncHandler(async (req, res) => {
 });
 
 const getFollowers = asyncHandler(async (req, res) => {
-  const userId = req.params.userId || req.query.userId || req.user._id;
+  const userId = req.params.userId || req.query.userId || req.user?._id;
+  if (!userId) throw new ApiError(400, "User ID is required");
   const users = await userService.getFollowers(userId);
   res.json(
     new ApiResponse(
@@ -114,7 +115,8 @@ const getFollowers = asyncHandler(async (req, res) => {
 });
 
 const getFollowingList = asyncHandler(async (req, res) => {
-  const userId = req.params.userId || req.query.userId || req.user._id;
+  const userId = req.params.userId || req.query.userId || req.user?._id;
+  if (!userId) throw new ApiError(400, "User ID is required");
   const users = await userService.getFollowingList(userId);
   res.json(
     new ApiResponse(
@@ -126,6 +128,15 @@ const getFollowingList = asyncHandler(async (req, res) => {
 });
 
 const checkFollowing = asyncHandler(async (req, res) => {
+  if (!req.user) {
+    return res.json(
+      new ApiResponse(
+        200,
+        { isFollowing: false, following: false },
+        "Follow check",
+      ),
+    );
+  }
   const targetId = await userService.resolveUserId(
     req.params.userId || req.query.userId,
   );

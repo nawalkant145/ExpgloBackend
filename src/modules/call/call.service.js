@@ -96,6 +96,16 @@ const initiateCall = async (callerId, { receiverId, callType, type, chatId }) =>
     { $set: { status: "ended", endedAt: new Date() } }
   );
 
+  if (chat) {
+    const isVideo = normalizedType === "video" || normalizedType === "meeting";
+    const callLabel = isVideo ? "Video call" : "Voice call";
+    const icon = isVideo ? "📹" : "📞";
+    await Chat.findByIdAndUpdate(chat._id, {
+      lastMessage: `${icon} ${callLabel}`,
+      lastMessageAt: new Date(),
+    });
+  }
+
   const channelName = `call_${Date.now()}_${uuidv4().slice(0, 8)}`;
   const call = await Call.create({
     callerId,
@@ -226,6 +236,17 @@ const createCallChatMessage = async (call, reason) => {
 
       io.to(chatId.toString()).emit("new_message", populatedMsg);
       io.to(chatId.toString()).emit("receive_message", populatedMsg);
+
+      if (call.callerId) {
+        io.to(call.callerId.toString()).emit("new_message", populatedMsg);
+        io.to(call.callerId.toString()).emit("receive_message", populatedMsg);
+        io.to(call.callerId.toString()).emit("chat:updated", populatedMsg);
+      }
+      if (call.receiverId) {
+        io.to(call.receiverId.toString()).emit("new_message", populatedMsg);
+        io.to(call.receiverId.toString()).emit("receive_message", populatedMsg);
+        io.to(call.receiverId.toString()).emit("chat:updated", populatedMsg);
+      }
     }
   } catch (err) {
     console.error("Error creating call chat message:", err);

@@ -230,11 +230,26 @@ const createRegistrationOrder = async (eventId, data, user = null) => {
     );
   }
 
-  // Backend determines exact amount — price sent from frontend is never trusted
-  const payableAmount = passInfo.price;
-  const amountInSubunits = passInfo.amountInSubunits;
+  // Validate and parse quantity (supports multiple tickets for the same event)
+  const quantity = Math.max(1, Math.min(20, parseInt(data.quantity, 10) || 1));
 
-  // Build query to find existing registration for this user or email
+  // Check event capacity against requested quantity
+  if (event.capacity > 0 && (event.registeredCount + quantity) > event.capacity) {
+    const remaining = Math.max(0, event.capacity - (event.registeredCount || 0));
+    throw new ApiError(
+      400,
+      remaining > 0
+        ? `Only ${remaining} spot(s) remaining for this event. Please select a lower ticket quantity.`
+        : "Registration for this event is full"
+    );
+  }
+
+  // Backend calculates total payable amount (unit price * quantity)
+  const unitPrice = passInfo.price;
+  const payableAmount = unitPrice * quantity;
+  const amountInSubunits = passInfo.amountInSubunits * quantity;
+
+  // Build query to check for uncompleted/pending registration to reuse
   const queryConditions = [];
   if (user && user._id) {
     queryConditions.push({ eventId, userId: user._id });
@@ -243,94 +258,62 @@ const createRegistrationOrder = async (eventId, data, user = null) => {
     queryConditions.push({ eventId, email: rawEmail });
   }
 
-  let existingReg = await EventRegistration.findOne({
+  // Look ONLY for pending registration to reuse; paid registrations are never blocked or overwritten
+  let pendingReg = await EventRegistration.findOne({
     $or: queryConditions,
+    paymentStatus: "pending",
   }).sort({ createdAt: -1 });
-
-  // SCENARIO A: Registration already exists AND is paid/confirmed
-  if (existingReg && (existingReg.paymentStatus === "paid" || existingReg.registrationStatus === "confirmed")) {
-    return {
-      alreadyRegistered: true,
-      message: "You are already registered for this event.",
-      registration: existingReg,
-    };
-  }
 
   // SCENARIO FREE PASS: payableAmount is 0 (Free Registration)
   if (payableAmount === 0) {
     const freeReceipt = `evt_free_${eventId.toString().slice(-6)}_${Date.now().toString(36)}`;
     const freeOrderId = `free_ord_${eventId.toString().slice(-6)}_${Date.now().toString(36)}`;
 
-    let freeReg = existingReg;
-
-    if (freeReg) {
-      freeReg.fullName = fullName;
-      freeReg.email = rawEmail;
-      freeReg.phoneNumber = normalizedPhone;
-      freeReg.participantType = participantType;
-      freeReg.selectedPass = selectedPassKey;
-      freeReg.amount = 0;
-      freeReg.orderId = freeOrderId;
-      freeReg.receipt = freeReceipt;
-      freeReg.paymentId = "free_pass";
-      freeReg.paymentStatus = "paid";
-      freeReg.registrationStatus = "confirmed";
-      freeReg.paidAt = new Date();
-      if (user && user._id) freeReg.userId = user._id;
-      await freeReg.save();
+    let freeReg;
+    if (pendingReg) {
+      pendingReg.fullName = fullName;
+      pendingReg.email = rawEmail;
+      pendingReg.phoneNumber = normalizedPhone;
+      pendingReg.participantType = participantType;
+      pendingReg.selectedPass = selectedPassKey;
+      pendingReg.quantity = quantity;
+      pendingReg.amount = 0;
+      pendingReg.orderId = freeOrderId;
+      pendingReg.receipt = freeReceipt;
+      pendingReg.paymentId = "free_pass";
+      pendingReg.paymentStatus = "paid";
+      pendingReg.registrationStatus = "confirmed";
+      pendingReg.paidAt = new Date();
+      if (user && user._id) pendingReg.userId = user._id;
+      freeReg = await pendingReg.save();
     } else {
-      try {
-        freeReg = await EventRegistration.create({
-          eventId,
-          userId: user?._id || null,
-          fullName,
-          email: rawEmail,
-          phoneNumber: normalizedPhone,
-          participantType,
-          selectedPass: selectedPassKey,
-          amount: 0,
-          currency: "INR",
-          orderId: freeOrderId,
-          receipt: freeReceipt,
-          paymentId: "free_pass",
-          paymentStatus: "paid",
-          registrationStatus: "confirmed",
-          registeredAt: new Date(),
-          paidAt: new Date(),
-        });
-      } catch (err) {
-        if (err.code === 11000 || err.message?.includes("E11000") || err.name === "MongoServerError") {
-          const concurrentReg = await EventRegistration.findOne({ $or: queryConditions });
-          if (concurrentReg) {
-            concurrentReg.fullName = fullName;
-            concurrentReg.email = rawEmail;
-            concurrentReg.phoneNumber = normalizedPhone;
-            concurrentReg.participantType = participantType;
-            concurrentReg.selectedPass = selectedPassKey;
-            concurrentReg.amount = 0;
-            concurrentReg.orderId = freeOrderId;
-            concurrentReg.receipt = freeReceipt;
-            concurrentReg.paymentId = "free_pass";
-            concurrentReg.paymentStatus = "paid";
-            concurrentReg.registrationStatus = "confirmed";
-            concurrentReg.paidAt = new Date();
-            if (user && user._id) concurrentReg.userId = user._id;
-            freeReg = await concurrentReg.save();
-          } else {
-            throw err;
-          }
-        } else {
-          throw err;
-        }
-      }
+      freeReg = await EventRegistration.create({
+        eventId,
+        userId: user?._id || null,
+        fullName,
+        email: rawEmail,
+        phoneNumber: normalizedPhone,
+        participantType,
+        selectedPass: selectedPassKey,
+        quantity,
+        amount: 0,
+        currency: "INR",
+        orderId: freeOrderId,
+        receipt: freeReceipt,
+        paymentId: "free_pass",
+        paymentStatus: "paid",
+        registrationStatus: "confirmed",
+        registeredAt: new Date(),
+        paidAt: new Date(),
+      });
     }
 
-    // Update event registered count
-    const totalPaidCount = await EventRegistration.countDocuments({
+    // Update event registered count taking quantities into account
+    const paidRegs = await EventRegistration.find({
       eventId,
       paymentStatus: "paid",
-    });
-    event.registeredCount = totalPaidCount;
+    }).select("quantity");
+    event.registeredCount = paidRegs.reduce((sum, r) => sum + (r.quantity || 1), 0);
     await event.save();
 
     // Dispatch confirmation email for free pass
@@ -341,7 +324,7 @@ const createRegistrationOrder = async (eventId, data, user = null) => {
         email: freeReg.email,
         phoneNumber: freeReg.phoneNumber,
         participantType: freeReg.participantType,
-        selectedPassTitle: passInfo ? passInfo.title : freeReg.selectedPass,
+        selectedPassTitle: `${passInfo ? passInfo.title : freeReg.selectedPass} (${quantity} Ticket${quantity > 1 ? "s" : ""})`,
         amount: 0,
         eventTitle: event.title,
         eventStartDate: event.startDate,
@@ -354,7 +337,7 @@ const createRegistrationOrder = async (eventId, data, user = null) => {
         to: freeReg.email,
         subject: `🎉 Registration Confirmed: ${event.title}`,
         html: emailHtml,
-        text: `Your registration for ${event.title} is confirmed. Registration ID: ${freeReg._id}.`,
+        text: `Your registration for ${event.title} is confirmed (${quantity} ticket(s)). Registration ID: ${freeReg._id}.`,
       }).catch((emailErr) => {
         console.error("⚠️ Failed to dispatch free event confirmation email:", emailErr.message);
       });
@@ -375,6 +358,7 @@ const createRegistrationOrder = async (eventId, data, user = null) => {
         participantType: freeReg.participantType,
         selectedPassKey: freeReg.selectedPass,
         selectedPassTitle: passInfo ? passInfo.title : freeReg.selectedPass,
+        quantity,
         amount: 0,
         paymentStatus: "paid",
         registrationStatus: "confirmed",
@@ -396,40 +380,40 @@ const createRegistrationOrder = async (eventId, data, user = null) => {
 
   const fifteenMinsAgo = new Date(Date.now() - 15 * 60 * 1000);
 
-  // SCENARIO B: Registration exists but payment is pending/failed
-  if (existingReg) {
-    const previousPassKey = (existingReg.selectedPass || "").toLowerCase().trim();
-    const previousAmount = existingReg.amount;
+  // SCENARIO B: Re-use existing pending registration if recent and matching
+  if (pendingReg) {
+    const previousPassKey = (pendingReg.selectedPass || "").toLowerCase().trim();
+    const previousAmount = pendingReg.amount;
+    const previousQuantity = pendingReg.quantity || 1;
 
-    // Check if existing Razorpay order is still valid & recent (within 15 mins) with matching amount & pass
-    const isOrderRecent = existingReg.updatedAt && new Date(existingReg.updatedAt) >= fifteenMinsAgo;
-    const isSamePassAndAmount = previousPassKey === selectedPassKey && previousAmount === payableAmount;
+    const isOrderRecent = pendingReg.updatedAt && new Date(pendingReg.updatedAt) >= fifteenMinsAgo;
+    const isSamePassAndAmount = previousPassKey === selectedPassKey && previousAmount === payableAmount && previousQuantity === quantity;
 
-    // Update registration details with latest form selections
-    existingReg.fullName = fullName;
-    existingReg.email = rawEmail;
-    existingReg.phoneNumber = normalizedPhone;
-    existingReg.participantType = participantType;
-    existingReg.selectedPass = selectedPassKey;
-    existingReg.amount = payableAmount;
-    if (user && user._id) existingReg.userId = user._id;
+    pendingReg.fullName = fullName;
+    pendingReg.email = rawEmail;
+    pendingReg.phoneNumber = normalizedPhone;
+    pendingReg.participantType = participantType;
+    pendingReg.selectedPass = selectedPassKey;
+    pendingReg.quantity = quantity;
+    pendingReg.amount = payableAmount;
+    if (user && user._id) pendingReg.userId = user._id;
 
     if (
-      existingReg.orderId &&
-      existingReg.paymentStatus === "pending" &&
+      pendingReg.orderId &&
+      pendingReg.paymentStatus === "pending" &&
       isSamePassAndAmount &&
       isOrderRecent
     ) {
-      await existingReg.save();
+      await pendingReg.save();
       return {
         success: true,
         order: {
-          id: existingReg.orderId,
+          id: pendingReg.orderId,
           amount: amountInSubunits,
-          currency: existingReg.currency || "INR",
+          currency: pendingReg.currency || "INR",
         },
         keyId: process.env.RAZORPAY_KEY_ID || "",
-        registrationId: existingReg._id,
+        registrationId: pendingReg._id,
         reusedPendingOrder: true,
         event: {
           id: event._id,
@@ -444,27 +428,30 @@ const createRegistrationOrder = async (eventId, data, user = null) => {
           phoneNumber: normalizedPhone,
           participantType,
           selectedPass: passInfo.title,
+          quantity,
+          unitPrice,
           amount: payableAmount,
         },
       };
     }
 
-    // Create a fresh Razorpay order for this existing registration
+    // Create fresh Razorpay order for updated pending registration
     const receipt = `evt_${eventId.toString().slice(-6)}_${Date.now().toString(36)}`;
     const rzpOrder = await razorpayService.createOrder(amountInSubunits, "INR", receipt, {
       eventId: eventId.toString(),
       email: rawEmail,
       selectedPass: selectedPassKey,
       participantType,
+      quantity: quantity.toString(),
     });
 
-    existingReg.orderId = rzpOrder.id;
-    existingReg.receipt = receipt;
-    existingReg.paymentStatus = "pending";
-    existingReg.registrationStatus = "pending";
-    existingReg.currency = rzpOrder.currency || "INR";
+    pendingReg.orderId = rzpOrder.id;
+    pendingReg.receipt = receipt;
+    pendingReg.paymentStatus = "pending";
+    pendingReg.registrationStatus = "pending";
+    pendingReg.currency = rzpOrder.currency || "INR";
 
-    await existingReg.save();
+    await pendingReg.save();
 
     return {
       success: true,
@@ -474,7 +461,7 @@ const createRegistrationOrder = async (eventId, data, user = null) => {
         currency: rzpOrder.currency || "INR",
       },
       keyId: process.env.RAZORPAY_KEY_ID || "",
-      registrationId: existingReg._id,
+      registrationId: pendingReg._id,
       reusedPendingOrder: false,
       event: {
         id: event._id,
@@ -489,73 +476,40 @@ const createRegistrationOrder = async (eventId, data, user = null) => {
         phoneNumber: normalizedPhone,
         participantType,
         selectedPass: passInfo.title,
+        quantity,
+        unitPrice,
         amount: payableAmount,
       },
     };
   }
 
-  // SCENARIO C: New Registration (No existing record found)
+  // SCENARIO C: New Registration record
   const receipt = `evt_${eventId.toString().slice(-6)}_${Date.now().toString(36)}`;
   const rzpOrder = await razorpayService.createOrder(amountInSubunits, "INR", receipt, {
     eventId: eventId.toString(),
     email: rawEmail,
     selectedPass: selectedPassKey,
     participantType,
+    quantity: quantity.toString(),
   });
 
-  let regDoc;
-  try {
-    regDoc = await EventRegistration.create({
-      eventId,
-      userId: user?._id || null,
-      fullName,
-      email: rawEmail,
-      phoneNumber: normalizedPhone,
-      participantType,
-      selectedPass: selectedPassKey,
-      amount: payableAmount,
-      currency: rzpOrder.currency || "INR",
-      orderId: rzpOrder.id,
-      receipt,
-      paymentStatus: "pending",
-      registrationStatus: "pending",
-      registeredAt: new Date(),
-    });
-  } catch (err) {
-    // Handle race-condition (MongoDB E11000 duplicate key error on eventId_1_userId_1)
-    if (err.code === 11000 || err.message?.includes("E11000") || err.name === "MongoServerError") {
-      const concurrentReg = await EventRegistration.findOne({
-        $or: queryConditions,
-      });
-
-      if (concurrentReg) {
-        if (concurrentReg.paymentStatus === "paid" || concurrentReg.registrationStatus === "confirmed") {
-          return {
-            alreadyRegistered: true,
-            message: "You are already registered for this event.",
-            registration: concurrentReg,
-          };
-        }
-
-        concurrentReg.fullName = fullName;
-        concurrentReg.email = rawEmail;
-        concurrentReg.phoneNumber = normalizedPhone;
-        concurrentReg.participantType = participantType;
-        concurrentReg.selectedPass = selectedPassKey;
-        concurrentReg.amount = payableAmount;
-        concurrentReg.orderId = rzpOrder.id;
-        concurrentReg.receipt = receipt;
-        concurrentReg.paymentStatus = "pending";
-        if (user && user._id) concurrentReg.userId = user._id;
-
-        regDoc = await concurrentReg.save();
-      } else {
-        throw err;
-      }
-    } else {
-      throw err;
-    }
-  }
+  const regDoc = await EventRegistration.create({
+    eventId,
+    userId: user?._id || null,
+    fullName,
+    email: rawEmail,
+    phoneNumber: normalizedPhone,
+    participantType,
+    selectedPass: selectedPassKey,
+    quantity,
+    amount: payableAmount,
+    currency: rzpOrder.currency || "INR",
+    orderId: rzpOrder.id,
+    receipt,
+    paymentStatus: "pending",
+    registrationStatus: "pending",
+    registeredAt: new Date(),
+  });
 
   return {
     success: true,
@@ -580,6 +534,8 @@ const createRegistrationOrder = async (eventId, data, user = null) => {
       phoneNumber: normalizedPhone,
       participantType,
       selectedPass: passInfo.title,
+      quantity,
+      unitPrice,
       amount: payableAmount,
     },
   };
@@ -625,10 +581,9 @@ const verifyAndFulfillRegistration = async (payload = {}) => {
   const selectedPassKey = (registration.selectedPass || "").toString().trim();
   const passInfo = findMatchingPass(event, selectedPassKey);
 
-  // EventRegistration.amount is stored in Rupees (INR)
-  // expectedAmountPaise is calculated in Paise (subunits: rupees * 100)
+  const qty = registration.quantity || 1;
   const expectedAmountPaise = passInfo
-    ? passInfo.amountInSubunits
+    ? passInfo.amountInSubunits * qty
     : Math.round((registration.amount || 0) * 100);
 
   // Idempotency check: if registration is already paid & confirmed, return existing confirmation
@@ -645,6 +600,7 @@ const verifyAndFulfillRegistration = async (payload = {}) => {
         participantType: registration.participantType,
         selectedPassKey: registration.selectedPass,
         selectedPassTitle: passInfo ? passInfo.title : registration.selectedPass,
+        quantity: qty,
         amount: registration.amount,
         paymentStatus: "paid",
         registrationStatus: "confirmed",
@@ -728,12 +684,12 @@ const verifyAndFulfillRegistration = async (payload = {}) => {
   registration.paidAt = new Date();
   await registration.save();
 
-  // Update event registered count accurately
-  const totalPaidCount = await EventRegistration.countDocuments({
+  // Update event registered count accurately by summing quantities
+  const paidRegs = await EventRegistration.find({
     eventId: registration.eventId,
     paymentStatus: "paid",
-  });
-  event.registeredCount = totalPaidCount;
+  }).select("quantity");
+  event.registeredCount = paidRegs.reduce((sum, r) => sum + (r.quantity || 1), 0);
   await event.save();
 
   // Dispatch confirmation email
@@ -744,7 +700,7 @@ const verifyAndFulfillRegistration = async (payload = {}) => {
       email: registration.email,
       phoneNumber: registration.phoneNumber,
       participantType: registration.participantType,
-      selectedPassTitle: passInfo ? passInfo.title : registration.selectedPass,
+      selectedPassTitle: `${passInfo ? passInfo.title : registration.selectedPass} (${qty} Ticket${qty > 1 ? "s" : ""})`,
       amount: registration.amount,
       eventTitle: event.title,
       eventStartDate: event.startDate,
@@ -757,7 +713,7 @@ const verifyAndFulfillRegistration = async (payload = {}) => {
       to: registration.email,
       subject: `🎉 Registration Confirmed: ${event.title}`,
       html: emailHtml,
-      text: `Your registration for ${event.title} is confirmed. Registration ID: ${registration._id}. Amount Paid: ₹${registration.amount}.`,
+      text: `Your registration for ${event.title} is confirmed (${qty} ticket(s)). Registration ID: ${registration._id}. Amount Paid: ₹${registration.amount}.`,
     }).catch((emailErr) => {
       console.error("⚠️ Failed to dispatch event confirmation email:", emailErr.message);
     });
@@ -776,6 +732,7 @@ const verifyAndFulfillRegistration = async (payload = {}) => {
       participantType: registration.participantType,
       selectedPassKey: registration.selectedPass,
       selectedPassTitle: passInfo ? passInfo.title : registration.selectedPass,
+      quantity: qty,
       amount: registration.amount,
       paymentStatus: "paid",
       registrationStatus: "confirmed",
@@ -859,14 +816,19 @@ const getUpcomingEvents = async (userId, { limit = 10 } = {}) => {
   }
 
   let registeredEventIds = [];
+  let userBookingCounts = {};
   if (userId) {
     const eventIds = events.map((e) => e._id);
     const regs = await EventRegistration.find({
       userId,
       eventId: { $in: eventIds },
       paymentStatus: "paid",
-    }).select("eventId");
-    registeredEventIds = regs.map((r) => r.eventId.toString());
+    }).select("eventId quantity");
+    regs.forEach((r) => {
+      const eid = r.eventId.toString();
+      registeredEventIds.push(eid);
+      userBookingCounts[eid] = (userBookingCounts[eid] || 0) + (r.quantity || 1);
+    });
   }
 
   const registeredSet = new Set(registeredEventIds);
@@ -874,6 +836,7 @@ const getUpcomingEvents = async (userId, { limit = 10 } = {}) => {
   const formattedEvents = events.map((e) => ({
     ...e,
     isRegistered: registeredSet.has(e._id.toString()),
+    userBookedCount: userBookingCounts[e._id.toString()] || 0,
     isFull: e.capacity > 0 && e.registeredCount >= e.capacity,
   }));
 
@@ -899,18 +862,23 @@ const getEventById = async (eventId, userId) => {
   if (!event) throw new ApiError(404, "Event not found");
 
   let isRegistered = false;
+  let userBookedCount = 0;
   if (userId) {
-    const reg = await EventRegistration.findOne({
+    const regs = await EventRegistration.find({
       eventId,
       userId,
       paymentStatus: "paid",
-    });
-    isRegistered = !!reg;
+    }).select("quantity");
+    if (regs.length > 0) {
+      isRegistered = true;
+      userBookedCount = regs.reduce((sum, r) => sum + (r.quantity || 1), 0);
+    }
   }
 
   return {
     ...event,
     isRegistered,
+    userBookedCount,
     isFull: event.capacity > 0 && event.registeredCount >= event.capacity,
   };
 };
@@ -1035,6 +1003,61 @@ const getEventRegistrations = async (eventId, { limit = 20, page = 1 } = {}) => 
   };
 };
 
+const getUserBookedEvents = async (userId, userEmail, query = {}) => {
+  const page = Math.max(1, parseInt(query.page, 10) || 1);
+  const limit = Math.min(100, Math.max(1, parseInt(query.limit, 10) || 50));
+  const skip = (page - 1) * limit;
+
+  const orConditions = [];
+  if (userId) orConditions.push({ userId });
+  if (userEmail) orConditions.push({ email: userEmail.toLowerCase().trim() });
+
+  if (orConditions.length === 0) {
+    return { bookings: [], total: 0, page: 1, pages: 0 };
+  }
+
+  const filter = {
+    $or: orConditions,
+    paymentStatus: "paid",
+  };
+
+  const [bookings, total] = await Promise.all([
+    EventRegistration.find(filter)
+      .sort({ paidAt: -1, registeredAt: -1, createdAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .populate("eventId", "title description startDate endDate location eventType status bannerUrl")
+      .lean(),
+    EventRegistration.countDocuments(filter),
+  ]);
+
+  return {
+    bookings: bookings.map((b) => ({
+      _id: b._id,
+      registrationId: b.receipt || b._id.toString(),
+      eventId: b.eventId,
+      event: b.eventId,
+      fullName: b.fullName,
+      email: b.email,
+      phoneNumber: b.phoneNumber,
+      participantType: b.participantType,
+      selectedPass: b.selectedPass,
+      quantity: b.quantity || 1,
+      amount: b.amount,
+      currency: b.currency || "INR",
+      paymentStatus: b.paymentStatus,
+      registrationStatus: b.registrationStatus,
+      orderId: b.orderId,
+      paymentId: b.paymentId,
+      registeredAt: b.registeredAt || b.createdAt,
+      paidAt: b.paidAt,
+    })),
+    total,
+    page,
+    pages: Math.ceil(total / limit),
+  };
+};
+
 module.exports = {
   DEFAULT_PASSES,
   PASS_CONFIG: DEFAULT_PASSES,
@@ -1050,4 +1073,5 @@ module.exports = {
   deleteEvent,
   getAdminEvents,
   getEventRegistrations,
+  getUserBookedEvents,
 };

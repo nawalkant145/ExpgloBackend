@@ -190,7 +190,7 @@ const listChats = async (userId) => {
     ],
     isActive: { $ne: false },
   })
-    .sort({ lastMessageAt: -1 })
+    .sort({ lastMessageAt: -1, updatedAt: -1 })
     .populate(
       "founderId",
       "name username avatar companyName isOnline lastSeen isVerified",
@@ -213,6 +213,12 @@ const listChats = async (userId) => {
     ch.unread = isFounder
       ? ch.unreadCount?.founder || 0
       : ch.unreadCount?.investor || 0;
+  });
+
+  chats.sort((a, b) => {
+    const timeA = new Date(a.lastMessageAt || a.updatedAt || a.createdAt || 0).getTime();
+    const timeB = new Date(b.lastMessageAt || b.updatedAt || b.createdAt || 0).getTime();
+    return timeB - timeA;
   });
 
   return chats;

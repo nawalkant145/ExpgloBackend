@@ -236,6 +236,9 @@ const getMyPosts = async (userId) => {
 };
 
 const getPostById = async (postId, userId) => {
+  if (!postId || !mongoose.Types.ObjectId.isValid(postId)) {
+    throw new ApiError(404, "Post not found");
+  }
   const post = await Post.findById(postId)
     .populate("authorId", "name username avatar role companyName isVerified")
     .lean();
@@ -449,6 +452,50 @@ const getUserPosts = async (userIdOrUsername, { cursor, limit = 20, viewerId }) 
   return enrichPosts(posts, viewerId);
 };
 
+const getPostLikes = async (postId, { page, limit = 50, cursor } = {}) => {
+  const post = await Post.findById(postId)
+    .select("likes")
+    .populate({
+      path: "likes",
+      match: { isActive: true, isBanned: false },
+      select: "name username avatar role companyName isVerified bio industry fundingStage investorType headline",
+    })
+    .lean();
+
+  if (!post || post.isDeleted) {
+    throw new ApiError(404, "Post not found");
+  }
+
+  const rawUsers = (post.likes || []).filter(
+    (u) => u && typeof u === "object" && u._id,
+  );
+
+  const total = rawUsers.length;
+  const numLimit = Math.min(Number(limit) || 50, 100);
+  let paginated = rawUsers;
+  if (page) {
+    const numPage = Math.max(1, Number(page) || 1);
+    paginated = rawUsers.slice((numPage - 1) * numLimit, numPage * numLimit);
+  } else if (cursor) {
+    const idx = rawUsers.findIndex((u) => u._id.toString() === cursor.toString());
+    if (idx !== -1) {
+      paginated = rawUsers.slice(idx + 1, idx + 1 + numLimit);
+    } else {
+      paginated = rawUsers.slice(0, numLimit);
+    }
+  }
+
+  return {
+    users: paginated,
+    likers: paginated,
+    likes: paginated,
+    list: paginated,
+    total,
+    totalLikes: total,
+    count: paginated.length,
+  };
+};
+
 module.exports = {
   createPost,
   getFeed,
@@ -460,4 +507,5 @@ module.exports = {
   savePost,
   getSavedPosts,
   getUserPosts,
+  getPostLikes,
 };

@@ -46,6 +46,13 @@ const registerForEvent = asyncHandler(async (req, res) => {
   res.json(new ApiResponse(200, result, "Event registration order created successfully"));
 });
 
+const getMyBookedEvents = asyncHandler(async (req, res) => {
+  const userId = req.user?._id || null;
+  const userEmail = req.user?.email || null;
+  const result = await eventService.getUserBookedEvents(userId, userEmail, req.query);
+  res.json(new ApiResponse(200, result, "User booked events fetched successfully"));
+});
+
 // Admin Controllers
 const createEvent = asyncHandler(async (req, res) => {
   const event = await eventService.createEvent(req.user._id, req.body);
@@ -80,6 +87,7 @@ module.exports = {
   getUpcomingEvents,
   getEventById,
   registerForEvent,
+  getMyBookedEvents,
   createEvent,
   updateEvent,
   deleteEvent,

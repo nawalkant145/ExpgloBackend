@@ -44,7 +44,7 @@ const search = asyncHandler(async (req, res) => {
 });
 
 const getOne = asyncHandler(async (req, res) => {
-  const video = await videoService.getVideoById(req.params.id, req.user._id);
+  const video = await videoService.getVideoById(req.params.id, req.user?._id);
   res.json(new ApiResponse(200, { video }, "Video fetched"));
 });
 
@@ -97,7 +97,7 @@ const myPitches = asyncHandler(async (req, res) => {
 const userPitches = asyncHandler(async (req, res) => {
   const videos = await videoService.getUserPitches(
     req.params.userId,
-    req.user._id,
+    req.user?._id,
   );
   res.json(new ApiResponse(200, { videos }, "User pitches"));
 });
@@ -122,6 +122,15 @@ const togglePause = asyncHandler(async (req, res) => {
   res.json(new ApiResponse(200, { video }, "Pitch status toggled"));
 });
 
+const getLikes = asyncHandler(async (req, res) => {
+  const result = await videoService.getVideoLikes(req.params.id, {
+    page: req.query.page,
+    limit: req.query.limit,
+    cursor: req.query.cursor,
+  });
+  res.json(new ApiResponse(200, result, "Pitch likers fetched"));
+});
+
 module.exports = {
   upload,
   feed,
@@ -140,4 +149,5 @@ module.exports = {
   analytics,
   renew,
   togglePause,
+  getLikes,
 };

@@ -17,7 +17,11 @@ const toObjectId = (id) => {
 const userInArray = (arr, userId) => {
   if (!arr || !arr.length || !userId) return false;
   const target = userId.toString();
-  return arr.some((id) => id && id.toString() === target);
+  return arr.some((id) => {
+    if (!id) return false;
+    const val = id._id ? id._id.toString() : id.toString();
+    return val === target;
+  });
 };
 
                                                                                

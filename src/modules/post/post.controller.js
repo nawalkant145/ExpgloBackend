@@ -38,7 +38,7 @@ const myPosts = asyncHandler(async (req, res) => {
 });
 
 const getOne = asyncHandler(async (req, res) => {
-  const post = await postService.getPostById(req.params.id, req.user._id);
+  const post = await postService.getPostById(req.params.id, req.user?._id);
   res.json(new ApiResponse(200, { post }, "Post fetched"));
 });
 
@@ -75,9 +75,18 @@ const userPosts = asyncHandler(async (req, res) => {
   const posts = await postService.getUserPosts(req.params.userId, {
     cursor: req.query.cursor,
     limit: req.query.limit,
-    viewerId: req.user._id,
+    viewerId: req.user?._id,
   });
   res.json(new ApiResponse(200, { posts }, "User posts"));
+});
+
+const getLikes = asyncHandler(async (req, res) => {
+  const result = await postService.getPostLikes(req.params.id, {
+    page: req.query.page,
+    limit: req.query.limit,
+    cursor: req.query.cursor,
+  });
+  res.json(new ApiResponse(200, result, "Post likers fetched"));
 });
 
 module.exports = {
@@ -92,4 +101,5 @@ module.exports = {
   save,
   savedPosts,
   userPosts,
+  getLikes,
 };

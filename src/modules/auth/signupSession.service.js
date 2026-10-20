@@ -189,12 +189,11 @@ const finalizeAccountCreation = async (signupSessionId, { kycDetails } = {}) => 
     role,
     emailVerified: false,
     phoneVerified: false,
-    identityVerified: true,                                                    
+    identityVerified: false,
     verificationLevel: 1,
-    kycStatus: "approved",
-    verifiedBadge: true,
-    isVerified: true,
-    verifiedAt: new Date(),
+    kycStatus: "pending",
+    verifiedBadge: false,
+    isVerified: false,
   };
 
   if (phone) userData.phone = phone;

@@ -151,7 +151,7 @@ const calculateProfileCompletion = async (userId) => {
     estimatedTimeMinutes,
     nextRecommendedSection,
     verificationLevel: user.verificationLevel,
-    verifiedBadge: user.verifiedBadge || user.isVerified,
+    verifiedBadge: user.getBadgeInfo ? user.getBadgeInfo().hasGreenTick : Boolean(user.isVerified),
   };
 };
 
@@ -455,6 +455,11 @@ const getPublicProfile = async (viewerId, userIdOrUsername) => {
     }).catch(() => {});
   }
 
+  const badgeInfo = user.getBadgeInfo ? user.getBadgeInfo() : {};
+  userObj.badgeInfo = badgeInfo;
+  userObj.isVerified = !!badgeInfo.hasGreenTick;
+  userObj.verifiedBadge = !!badgeInfo.hasGreenTick;
+
                                         
   if (viewerId && viewerId.toString() !== targetId.toString()) {
     const startOfDay = new Date();
@@ -755,7 +760,7 @@ async function getRecommendedStartups(investorId, { limit = 10 } = {}) {
   };
 
   const founders = await User.find(filter)
-    .select("_id name username avatar companyName industry fundingStage isVerified verificationLevel bio activePitchId createdAt")
+    .select("_id name username avatar companyName industry fundingStage isVerified verifiedBadge kycStatus companyVerificationStatus verificationLevel bio activePitchId createdAt")
     .sort({ isVerified: -1, verificationLevel: -1, createdAt: -1 })
     .limit(limit * 3)
     .lean();
@@ -783,8 +788,13 @@ async function getRecommendedStartups(investorId, { limit = 10 } = {}) {
     const activePitch = pitchMap[fId];
     let score = 0;
 
+    const isFounderVerified = Boolean(
+      (f.isVerified || f.verifiedBadge) &&
+      (f.kycStatus === "approved" || f.companyVerificationStatus === "approved" || (f.verificationLevel || 0) >= 2)
+    );
+
     if (activePitch) score += 50;
-    if (f.isVerified || f.verificationLevel > 0) score += 30;
+    if (isFounderVerified) score += 30;
     if (preferredIndustries.includes(f.industry)) score += 20;
     if (preferredStages.includes(f.fundingStage)) score += 10;
 
@@ -797,7 +807,7 @@ async function getRecommendedStartups(investorId, { limit = 10 } = {}) {
       avatar: f.avatar,
       industry: f.industry || activePitch?.industry || "Tech",
       fundingStage: f.fundingStage || activePitch?.fundingStage || "Seed",
-      isVerified: Boolean(f.isVerified || f.verificationLevel > 0),
+      isVerified: isFounderVerified,
       bio: f.bio || "",
       pitchId: activePitch?._id || null,
       recommendationScore: score,

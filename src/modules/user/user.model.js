@@ -304,41 +304,48 @@ userSchema.methods.toSafeJSON = function () {
   obj.isPhoneVerified = obj.phoneVerified;
   obj.isIdentityVerified = obj.identityVerified;
   obj.verificationLevel = this.verificationLevel || 0;
-  obj.badgeInfo = this.getBadgeInfo();
+  const badgeInfo = this.getBadgeInfo();
+  obj.badgeInfo = badgeInfo;
+  obj.isVerified = badgeInfo.hasGreenTick;
+  obj.verifiedBadge = badgeInfo.hasGreenTick;
 
   return obj;
 };
 
                                                                            
 userSchema.methods.recomputeVerificationLevel = function () {
-  let lvl = 1;                                                       
-  
-                                    
-  if (this.kycStatus === "approved" || this.documents?.status === "approved" || this.identityVerified) {
+  let lvl = 1;
+
+  const isKycApproved =
+    this.kycStatus === "approved" ||
+    (this.documents && this.documents.status === "approved");
+  const isCompanyApproved =
+    this.companyVerificationStatus === "approved" || !!this.isBusinessVerified;
+  const isInvestmentApproved =
+    this.investmentVerificationStatus === "approved" || !!this.isInvestorProfileVerified;
+
+  if (isKycApproved) {
     lvl = 2;
     this.identityVerified = true;
-    this.verifiedBadge = true;
-    this.isVerified = true;
     if (!this.verifiedAt) this.verifiedAt = new Date();
   } else {
     this.identityVerified = false;
-    this.verifiedBadge = false;
-    this.isVerified = false;
   }
 
-                                           
   if (this.role === "founder") {
-    if (this.companyVerificationStatus === "approved" || this.isBusinessVerified) {
+    if (isCompanyApproved) {
       this.isBusinessVerified = true;
       lvl = Math.max(lvl, 3);
     } else {
       this.isBusinessVerified = false;
     }
-  }
 
-                                                                        
-  if (this.role === "investor") {
-    if (this.investmentVerificationStatus === "approved" || this.isInvestorProfileVerified) {
+    // A founder must have official verification (company or personal KYC approved)
+    const isFounderVerified = isCompanyApproved || isKycApproved;
+    this.isVerified = isFounderVerified;
+    this.verifiedBadge = isFounderVerified;
+  } else if (this.role === "investor") {
+    if (isInvestmentApproved) {
       this.isInvestorProfileVerified = true;
       this.isOrganizationVerified = true;
       lvl = Math.max(lvl, 4);
@@ -346,9 +353,15 @@ userSchema.methods.recomputeVerificationLevel = function () {
       this.isInvestorProfileVerified = false;
       this.isOrganizationVerified = false;
     }
+
+    const isInvestorVerified = isInvestmentApproved || isKycApproved;
+    this.isVerified = isInvestorVerified;
+    this.verifiedBadge = isInvestorVerified;
+  } else {
+    this.isVerified = isKycApproved;
+    this.verifiedBadge = isKycApproved;
   }
 
-                                                               
   if (this.riskLevel === "critical" || this.riskLevel === "high") {
     lvl = 5;
   }
@@ -402,12 +415,30 @@ userSchema.methods.isProActive = function () {
 
 userSchema.methods.getBadgeInfo = function () {
   const isPaid = this.isProActive();
-  const isVerified = Boolean(
-    this.isVerified ||
-      this.verifiedBadge ||
-      this.kycStatus === "approved" ||
-      this.documents?.status === "approved"
-  );
+  const isKycApproved =
+    this.kycStatus === "approved" ||
+    (this.documents && this.documents.status === "approved");
+  const isCompanyApproved =
+    this.companyVerificationStatus === "approved" || !!this.isBusinessVerified;
+  const isInvestmentApproved =
+    this.investmentVerificationStatus === "approved" || !!this.isInvestorProfileVerified;
+
+  let isVerified = false;
+  if (this.role === "founder") {
+    // Founder must have approved company verification or approved personal KYC
+    isVerified = Boolean(
+      (this.isVerified || this.verifiedBadge) &&
+      (isCompanyApproved || isKycApproved)
+    );
+  } else if (this.role === "investor") {
+    isVerified = Boolean(
+      (this.isVerified || this.verifiedBadge) &&
+      (isInvestmentApproved || isKycApproved)
+    );
+  } else {
+    isVerified = Boolean((this.isVerified || this.verifiedBadge) && isKycApproved);
+  }
+
   const plan = this.subscription?.plan || "launchpad";
 
   const isElitePlan = isPaid && plan === "elite";
