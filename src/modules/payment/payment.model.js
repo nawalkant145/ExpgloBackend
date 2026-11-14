@@ -14,16 +14,40 @@ const paymentSchema = new mongoose.Schema(
       required: true,
       index: true,
     },
-    razorpayOrderId: {
+    // Primary Cashfree order ID & legacy alias
+    orderId: {
       type: String,
       required: true,
-      unique: true,
+      index: true,
+      trim: true,
+    },
+    razorpayOrderId: {
+      type: String,
+      sparse: true,
+      trim: true,
+    },
+    paymentSessionId: {
+      type: String,
+      default: "",
+    },
+    paymentId: {
+      type: String,
+      sparse: true,
+      trim: true,
+    },
+    cfPaymentId: {
+      type: String,
+      sparse: true,
       trim: true,
     },
     razorpayPaymentId: {
       type: String,
       sparse: true,
       trim: true,
+    },
+    signature: {
+      type: String,
+      default: "",
     },
     razorpaySignature: {
       type: String,
@@ -32,7 +56,7 @@ const paymentSchema = new mongoose.Schema(
     amount: {
       type: Number,
       required: true,
-      min: 0,                              
+      min: 0,
     },
     currency: {
       type: String,
@@ -41,13 +65,13 @@ const paymentSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ["created", "authorized", "captured", "failed", "claimed", "refunded"],
+      enum: ["created", "authorized", "captured", "paid", "failed", "claimed", "refunded"],
       default: "created",
       index: true,
     },
     paymentMethod: {
       type: String,
-      default: "Razorpay Checkout",
+      default: "Cashfree Checkout",
     },
     receipt: {
       type: String,

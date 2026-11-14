@@ -1,6 +1,7 @@
 const crypto = require("crypto");
 const Subscription = require("./subscription.model");
 const User = require("../user/user.model");
+const cashfreeService = require("../payment/cashfree.service");
 const {
   FOUNDER_PLANS,
   INVESTOR_PLANS,
@@ -8,20 +9,6 @@ const {
   planForRole,
 } = require("./subscription.constants");
 const ApiError = require("../../utils/ApiError");
-
-let razorpayClient = null;
-const getRazorpay = () => {
-  if (razorpayClient) return razorpayClient;
-  if (!process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET) {
-    return null;
-  }
-  const Razorpay = require("razorpay");
-  razorpayClient = new Razorpay({
-    key_id: process.env.RAZORPAY_KEY_ID,
-    key_secret: process.env.RAZORPAY_KEY_SECRET,
-  });
-  return razorpayClient;
-};
 
 const activate = async (sub) => {
   const now = new Date();
@@ -142,25 +129,35 @@ const createOrder = async (userId, { planId } = {}) => {
     status: "pending",
   });
 
-  const razorpay = getRazorpay();
-  if (!razorpay) {
-    const active = await activate(sub);
-    return {
-      subscription: active,
-      activated: true,
-    };
-  }
-
-  const order = await razorpay.orders.create({
-    amount: Math.round(plan.price * 100),
-    currency: "INR",
-    receipt: `sub_${sub._id}`,
-    notes: { subscriptionId: sub._id.toString(), userId: userId.toString(), planId: plan.id },
+  const orderId = `sub_${sub._id.toString().slice(-6)}_${Date.now().toString(36)}`;
+  const cfOrder = await cashfreeService.createOrder({
+    orderId,
+    orderAmount: plan.price,
+    orderCurrency: "INR",
+    customerDetails: {
+      customerId: user._id.toString(),
+      customerName: user.fullName || user.name || "Subscriber",
+      customerEmail: user.email,
+      customerPhone: user.phone || user.phoneNumber || "9999999999",
+    },
+    orderNote: `Subscription: ${plan.name}`,
   });
 
-  sub.razorpayOrderId = order.id;
+  sub.orderId = cfOrder.order_id;
+  sub.razorpayOrderId = cfOrder.order_id;
+  sub.paymentSessionId = cfOrder.payment_session_id;
   await sub.save();
-  return { subscription: sub, order, keyId: process.env.RAZORPAY_KEY_ID };
+
+  return {
+    subscription: sub,
+    orderId: cfOrder.order_id,
+    paymentSessionId: cfOrder.payment_session_id,
+    order: {
+      id: cfOrder.order_id,
+      amount: Math.round(plan.price * 100),
+      currency: "INR",
+    },
+  };
 };
 
 const createAddonOrder = async (userId, { addonId }) => {
@@ -180,59 +177,66 @@ const createAddonOrder = async (userId, { addonId }) => {
     status: "pending",
   });
 
-  const razorpay = getRazorpay();
-  if (!razorpay) {
-    const active = await activate(sub);
-    return {
-      subscription: active,
-      activated: true,
-      addon,
-    };
-  }
-
-  const order = await razorpay.orders.create({
-    amount: Math.round(addon.price * 100),
-    currency: "INR",
-    receipt: `addon_${sub._id}`,
-    notes: { subscriptionId: sub._id.toString(), userId: userId.toString(), addonId: addon.id },
+  const orderId = `addon_${sub._id.toString().slice(-6)}_${Date.now().toString(36)}`;
+  const cfOrder = await cashfreeService.createOrder({
+    orderId,
+    orderAmount: addon.price,
+    orderCurrency: "INR",
+    customerDetails: {
+      customerId: user._id.toString(),
+      customerName: user.fullName || user.name || "Subscriber",
+      customerEmail: user.email,
+      customerPhone: user.phone || user.phoneNumber || "9999999999",
+    },
+    orderNote: `Add-on: ${addon.name}`,
   });
 
-  sub.razorpayOrderId = order.id;
+  sub.orderId = cfOrder.order_id;
+  sub.razorpayOrderId = cfOrder.order_id;
+  sub.paymentSessionId = cfOrder.payment_session_id;
   await sub.save();
-  return { subscription: sub, order, keyId: process.env.RAZORPAY_KEY_ID, addon };
+
+  return {
+    subscription: sub,
+    orderId: cfOrder.order_id,
+    paymentSessionId: cfOrder.payment_session_id,
+    addon,
+    order: {
+      id: cfOrder.order_id,
+      amount: Math.round(addon.price * 100),
+      currency: "INR",
+    },
+  };
 };
 
-const verifyPayment = async ({
-  subscriptionId,
-  razorpayOrderId,
-  razorpayPaymentId,
-  razorpaySignature,
-}) => {
+const verifyPayment = async (payload = {}) => {
+  const {
+    subscriptionId,
+    orderId,
+    paymentId,
+    razorpayOrderId,
+    razorpayPaymentId,
+  } = payload;
+
   const sub = await Subscription.findById(subscriptionId);
   if (!sub) throw new ApiError(404, "Subscription transaction not found");
 
-  if (sub.status === "active" && sub.razorpayPaymentId === razorpayPaymentId) {
+  const effectiveOrderId = orderId || razorpayOrderId || sub.orderId || sub.razorpayOrderId;
+  const effectivePaymentId = paymentId || razorpayPaymentId;
+
+  if (sub.status === "active") {
     return sub;
   }
-  if (sub.razorpayOrderId && sub.razorpayOrderId !== razorpayOrderId) {
-    throw new ApiError(400, "Order ID mismatch");
+
+  const cfVerify = await cashfreeService.verifyPayment(effectiveOrderId);
+  if (!cfVerify || !cfVerify.isPaid) {
+    sub.status = "failed";
+    await sub.save();
+    throw new ApiError(400, "Cashfree payment verification failed for subscription");
   }
 
-  if (process.env.RAZORPAY_KEY_SECRET) {
-    const expected = crypto
-      .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET)
-      .update(`${razorpayOrderId}|${razorpayPaymentId}`)
-      .digest("hex");
-
-    if (expected !== razorpaySignature) {
-      sub.status = "failed";
-      await sub.save();
-      throw new ApiError(400, "Invalid payment signature");
-    }
-  }
-
-  sub.razorpayPaymentId = razorpayPaymentId || `pay_dev_${Date.now()}`;
-  sub.razorpaySignature = razorpaySignature || "dev_signature";
+  sub.cfPaymentId = effectivePaymentId || cfVerify.paymentId || `cf_sub_${Date.now()}`;
+  sub.razorpayPaymentId = sub.cfPaymentId;
   await activate(sub);
   return sub;
 };

@@ -58,6 +58,15 @@ const eventRegistrationSchema = new mongoose.Schema(
       required: true,
       index: true,
     },
+    paymentSessionId: {
+      type: String,
+      default: "",
+    },
+    cfPaymentId: {
+      type: String,
+      default: "",
+      index: true,
+    },
     paymentId: {
       type: String,
       default: "",

@@ -15,7 +15,7 @@ const purchaseCourse = asyncHandler(async (req, res) => {
   if (course && course.price > 0) {
     return res.status(400).json({
       success: false,
-      message: "Paid courses must be purchased via Razorpay Checkout (/api/payment/create-order). Direct enrollment is disabled.",
+      message: "Paid courses must be purchased via Cashfree Checkout (/api/payment/create-order). Direct enrollment is disabled.",
     });
   }
 

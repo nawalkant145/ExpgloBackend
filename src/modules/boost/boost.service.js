@@ -3,21 +3,8 @@ const Boost = require("./boost.model");
 const Video = require("../video/video.model");
 const { BOOST_TIERS } = require("./boost.constants");
 const videoService = require("../video/video.service");
+const cashfreeService = require("../payment/cashfree.service");
 const ApiError = require("../../utils/ApiError");
-
-let razorpayClient = null;
-const getRazorpay = () => {
-  if (razorpayClient) return razorpayClient;
-  if (!process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET) {
-    return null;
-  }
-  const Razorpay = require("razorpay");
-  razorpayClient = new Razorpay({
-    key_id: process.env.RAZORPAY_KEY_ID,
-    key_secret: process.env.RAZORPAY_KEY_SECRET,
-  });
-  return razorpayClient;
-};
 
                                                                           
 const activateBoost = async (boost) => {
@@ -86,100 +73,65 @@ const createOrder = async (founderId, { videoId, tier }) => {
                                                                          
   });
 
-  const razorpay = getRazorpay();
-
-  if (!razorpay) {
-                                                                                             
-    if (process.env.NODE_ENV === "production") {
-      await Boost.findByIdAndDelete(boost._id);
-      throw new ApiError(
-        503,
-        "Payment gateway unavailable. Please configure Razorpay credentials.",
-      );
-    }
-
-                                                                   
-                                                                                             
-                                                                     
-    const devOrder = {
-      id: `order_dev_${boost._id}`,
-      amount: Math.round(tierDef.price * 100),               
-      currency: "INR",
-      receipt: `boost_${boost._id}`,
-    };
-
-    boost.razorpayOrderId = devOrder.id;
-    await boost.save();
-
-    return {
-      boost,
-      order: devOrder,
-      keyId: "rzp_test_dev_key",
-    };
-  }
-
-  const order = await razorpay.orders.create({
-    amount: Math.round(tierDef.price * 100),               
-    currency: "INR",
-    receipt: `boost_${boost._id}`,
-    notes: {
-      boostId: boost._id.toString(),
-      videoId: videoId.toString(),
-      founderId: founderId.toString(),
-      tier: tierDef.id,
+  const orderId = `boost_${boost._id.toString().slice(-6)}_${Date.now().toString(36)}`;
+  const cfOrder = await cashfreeService.createOrder({
+    orderId,
+    orderAmount: tierDef.price,
+    orderCurrency: "INR",
+    customerDetails: {
+      customerId: founderId.toString(),
+      customerName: "Founder",
+      customerEmail: "founder@expglo.com",
+      customerPhone: "9999999999",
     },
+    orderNote: `Pitch Boost: ${tierDef.name}`,
   });
 
-  boost.razorpayOrderId = order.id;
+  boost.orderId = cfOrder.order_id;
+  boost.razorpayOrderId = cfOrder.order_id;
+  boost.paymentSessionId = cfOrder.payment_session_id;
   await boost.save();
 
   return {
     boost,
-    order,
-    keyId: process.env.RAZORPAY_KEY_ID,
+    orderId: cfOrder.order_id,
+    paymentSessionId: cfOrder.payment_session_id,
+    order: {
+      id: cfOrder.order_id,
+      amount: Math.round(tierDef.price * 100),
+      currency: "INR",
+    },
   };
 };
 
-                                                                       
-const verifyPayment = async ({
-  boostId,
-  razorpayOrderId,
-  razorpayPaymentId,
-  razorpaySignature,
-}) => {
+const verifyPayment = async (payload = {}) => {
+  const {
+    boostId,
+    orderId,
+    paymentId,
+    razorpayOrderId,
+    razorpayPaymentId,
+  } = payload;
+
   const boost = await Boost.findById(boostId);
   if (!boost) throw new ApiError(404, "Boost not found");
 
-  if (
-    boost.status === "active" &&
-    boost.razorpayPaymentId === razorpayPaymentId
-  ) {
+  const effectiveOrderId = orderId || razorpayOrderId || boost.orderId || boost.razorpayOrderId;
+  const effectivePaymentId = paymentId || razorpayPaymentId;
+
+  if (boost.status === "active") {
     return boost;
   }
-  if (boost.razorpayOrderId && boost.razorpayOrderId !== razorpayOrderId) {
-    throw new ApiError(400, "Order ID mismatch");
+
+  const cfVerify = await cashfreeService.verifyPayment(effectiveOrderId);
+  if (!cfVerify || !cfVerify.isPaid) {
+    boost.status = "failed";
+    await boost.save();
+    throw new ApiError(400, "Cashfree payment verification failed for pitch boost");
   }
 
-  if (process.env.RAZORPAY_KEY_SECRET) {
-    const expected = crypto
-      .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET)
-      .update(`${razorpayOrderId}|${razorpayPaymentId}`)
-      .digest("hex");
-
-    if (expected !== razorpaySignature) {
-      boost.status = "failed";
-      await boost.save();
-      throw new ApiError(400, "Invalid payment signature");
-    }
-  } else if (process.env.NODE_ENV === "production") {
-    throw new ApiError(
-      503,
-      "Payment gateway secret not configured in production.",
-    );
-  }
-
-  boost.razorpayPaymentId = razorpayPaymentId || `pay_dev_${Date.now()}`;
-  boost.razorpaySignature = razorpaySignature || "dev_signature";
+  boost.cfPaymentId = effectivePaymentId || cfVerify.paymentId || `cf_boost_${Date.now()}`;
+  boost.razorpayPaymentId = boost.cfPaymentId;
   await activateBoost(boost);
   return boost;
 };

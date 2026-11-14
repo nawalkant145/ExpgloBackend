@@ -22,6 +22,9 @@ const boostSchema = new mongoose.Schema(
     amount: { type: Number, required: true },       
     durationHours: { type: Number, required: true },
 
+    orderId: { type: String, default: "" },
+    paymentSessionId: { type: String, default: "" },
+    cfPaymentId: { type: String, default: "" },
     razorpayOrderId: { type: String, default: "" },
     razorpayPaymentId: { type: String, default: "" },
     razorpaySignature: { type: String, default: "" },

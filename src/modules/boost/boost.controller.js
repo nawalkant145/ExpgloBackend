@@ -20,9 +20,12 @@ const createOrder = asyncHandler(async (req, res) => {
 const verifyPayment = asyncHandler(async (req, res) => {
   const boost = await boostService.verifyPayment({
     boostId: req.params.id,
+    orderId: req.body.orderId || req.body.order_id || req.body.razorpay_order_id,
+    paymentId: req.body.paymentId || req.body.payment_id || req.body.cf_payment_id || req.body.razorpay_payment_id,
     razorpayOrderId: req.body.razorpay_order_id,
     razorpayPaymentId: req.body.razorpay_payment_id,
     razorpaySignature: req.body.razorpay_signature,
+    ...req.body,
   });
   res.json(new ApiResponse(200, { boost }, "Boost activated"));
 });

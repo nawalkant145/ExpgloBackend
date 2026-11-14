@@ -12,6 +12,14 @@ const paymentWebhookEventSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+    orderId: {
+      type: String,
+      default: "",
+    },
+    cfPaymentId: {
+      type: String,
+      default: "",
+    },
     razorpayPaymentId: {
       type: String,
       default: "",

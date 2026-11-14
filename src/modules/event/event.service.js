@@ -1,7 +1,7 @@
 const mongoose = require("mongoose");
 const Event = require("./event.model");
 const EventRegistration = require("./eventRegistration.model");
-const razorpayService = require("../payment/razorpay.service");
+const cashfreeService = require("../payment/cashfree.service");
 const { sendEmail } = require("../../utils/sendEmail");
 const { generateEventRegistrationEmailHtml } = require("./eventEmail.template");
 const { isValidEmail, isValidPhone, normalizePhone } = require("../auth/auth.validation");
@@ -400,6 +400,7 @@ const createRegistrationOrder = async (eventId, data, user = null) => {
 
     if (
       pendingReg.orderId &&
+      pendingReg.paymentSessionId &&
       pendingReg.paymentStatus === "pending" &&
       isSamePassAndAmount &&
       isOrderRecent
@@ -407,12 +408,13 @@ const createRegistrationOrder = async (eventId, data, user = null) => {
       await pendingReg.save();
       return {
         success: true,
+        orderId: pendingReg.orderId,
+        paymentSessionId: pendingReg.paymentSessionId,
         order: {
           id: pendingReg.orderId,
           amount: amountInSubunits,
           currency: pendingReg.currency || "INR",
         },
-        keyId: process.env.RAZORPAY_KEY_ID || "",
         registrationId: pendingReg._id,
         reusedPendingOrder: true,
         event: {
@@ -435,32 +437,39 @@ const createRegistrationOrder = async (eventId, data, user = null) => {
       };
     }
 
-    // Create fresh Razorpay order for updated pending registration
+    // Create fresh Cashfree order for updated pending registration
     const receipt = `evt_${eventId.toString().slice(-6)}_${Date.now().toString(36)}`;
-    const rzpOrder = await razorpayService.createOrder(amountInSubunits, "INR", receipt, {
-      eventId: eventId.toString(),
-      email: rawEmail,
-      selectedPass: selectedPassKey,
-      participantType,
-      quantity: quantity.toString(),
+    const cfOrder = await cashfreeService.createOrder({
+      orderId: receipt,
+      orderAmount: payableAmount,
+      orderCurrency: "INR",
+      customerDetails: {
+        customerId: user ? user._id.toString() : `evt_g_${Date.now()}`,
+        customerName: fullName,
+        customerEmail: rawEmail,
+        customerPhone: normalizedPhone,
+      },
+      orderNote: `Pass for ${event.title}`,
     });
 
-    pendingReg.orderId = rzpOrder.id;
+    pendingReg.orderId = cfOrder.order_id;
+    pendingReg.paymentSessionId = cfOrder.payment_session_id;
     pendingReg.receipt = receipt;
     pendingReg.paymentStatus = "pending";
     pendingReg.registrationStatus = "pending";
-    pendingReg.currency = rzpOrder.currency || "INR";
+    pendingReg.currency = cfOrder.order_currency || "INR";
 
     await pendingReg.save();
 
     return {
       success: true,
+      orderId: cfOrder.order_id,
+      paymentSessionId: cfOrder.payment_session_id,
       order: {
-        id: rzpOrder.id,
-        amount: rzpOrder.amount,
-        currency: rzpOrder.currency || "INR",
+        id: cfOrder.order_id,
+        amount: Math.round(payableAmount * 100),
+        currency: cfOrder.order_currency || "INR",
       },
-      keyId: process.env.RAZORPAY_KEY_ID || "",
       registrationId: pendingReg._id,
       reusedPendingOrder: false,
       event: {
@@ -485,12 +494,17 @@ const createRegistrationOrder = async (eventId, data, user = null) => {
 
   // SCENARIO C: New Registration record
   const receipt = `evt_${eventId.toString().slice(-6)}_${Date.now().toString(36)}`;
-  const rzpOrder = await razorpayService.createOrder(amountInSubunits, "INR", receipt, {
-    eventId: eventId.toString(),
-    email: rawEmail,
-    selectedPass: selectedPassKey,
-    participantType,
-    quantity: quantity.toString(),
+  const cfOrder = await cashfreeService.createOrder({
+    orderId: receipt,
+    orderAmount: payableAmount,
+    orderCurrency: "INR",
+    customerDetails: {
+      customerId: user ? user._id.toString() : `evt_g_${Date.now()}`,
+      customerName: fullName,
+      customerEmail: rawEmail,
+      customerPhone: normalizedPhone,
+    },
+    orderNote: `Pass for ${event.title}`,
   });
 
   const regDoc = await EventRegistration.create({
@@ -503,8 +517,9 @@ const createRegistrationOrder = async (eventId, data, user = null) => {
     selectedPass: selectedPassKey,
     quantity,
     amount: payableAmount,
-    currency: rzpOrder.currency || "INR",
-    orderId: rzpOrder.id,
+    currency: cfOrder.order_currency || "INR",
+    orderId: cfOrder.order_id,
+    paymentSessionId: cfOrder.payment_session_id,
     receipt,
     paymentStatus: "pending",
     registrationStatus: "pending",
@@ -513,12 +528,13 @@ const createRegistrationOrder = async (eventId, data, user = null) => {
 
   return {
     success: true,
+    orderId: cfOrder.order_id,
+    paymentSessionId: cfOrder.payment_session_id,
     order: {
-      id: rzpOrder.id,
-      amount: rzpOrder.amount,
-      currency: rzpOrder.currency || "INR",
+      id: cfOrder.order_id,
+      amount: Math.round(payableAmount * 100),
+      currency: cfOrder.order_currency || "INR",
     },
-    keyId: process.env.RAZORPAY_KEY_ID || "",
     registrationId: regDoc._id,
     reusedPendingOrder: false,
     event: {
@@ -542,21 +558,19 @@ const createRegistrationOrder = async (eventId, data, user = null) => {
 };
 
 /**
- * Securely verifies Razorpay payment signature & status, fulfills registration idempotently, updates event count & sends receipt email
+ * Securely verifies Cashfree payment status, fulfills registration idempotently, updates event count & sends receipt email
  */
 const verifyAndFulfillRegistration = async (payload = {}) => {
   // Normalize field names from request body
   const orderId =
-    payload.razorpay_order_id || payload.razorpayOrderId || payload.orderId || payload.order_id;
+    payload.orderId || payload.order_id || payload.razorpay_order_id || payload.razorpayOrderId;
   const paymentId =
-    payload.razorpay_payment_id || payload.razorpayPaymentId || payload.paymentId || payload.payment_id;
-  const signature =
-    payload.razorpay_signature || payload.razorpaySignature || payload.signature;
+    payload.paymentId || payload.payment_id || payload.cf_payment_id || payload.razorpay_payment_id || payload.razorpayPaymentId;
   const registrationId =
     payload.registrationId || payload.registration_id || payload.id;
 
-  if (!orderId || !paymentId || !signature) {
-    throw new ApiError(400, "Missing required Razorpay payment verification parameters");
+  if (!orderId) {
+    throw new ApiError(400, "Missing required orderId for Cashfree payment verification");
   }
 
   // Find registration by orderId or registrationId
@@ -582,9 +596,6 @@ const verifyAndFulfillRegistration = async (payload = {}) => {
   const passInfo = findMatchingPass(event, selectedPassKey);
 
   const qty = registration.quantity || 1;
-  const expectedAmountPaise = passInfo
-    ? passInfo.amountInSubunits * qty
-    : Math.round((registration.amount || 0) * 100);
 
   // Idempotency check: if registration is already paid & confirmed, return existing confirmation
   if (registration.paymentStatus === "paid" && registration.registrationStatus === "confirmed") {
@@ -620,65 +631,22 @@ const verifyAndFulfillRegistration = async (payload = {}) => {
     };
   }
 
-  // 1. Verify HMAC Signature using stored order ID and returned payment ID
-  const isSignatureValid = razorpayService.verifySignature(
-    orderId,
-    paymentId,
-    signature
-  );
-
-  if (!isSignatureValid) {
+  // Verify payment status with Cashfree PG
+  const cfVerify = await cashfreeService.verifyPayment(orderId);
+  if (!cfVerify || !cfVerify.isPaid) {
     registration.paymentStatus = "failed";
     await registration.save();
-    throw new ApiError(400, "Payment verification failed. Invalid Razorpay signature.");
+    throw new ApiError(
+      400,
+      `Payment verification failed. Cashfree payment status: ${cfVerify?.orderStatus || "unknown"}`
+    );
   }
 
-  // 2. Fetch Razorpay Order and Payment for strict amount verification if Razorpay API keys are configured
-  if (process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET) {
-    try {
-      const registrationAmountPaise = Math.round((registration.amount || 0) * 100);
-
-      // Fetch Razorpay Order
-      const rzpOrder = await razorpayService.fetchOrder(orderId);
-      if (rzpOrder && rzpOrder.amount) {
-        if (rzpOrder.amount !== expectedAmountPaise && rzpOrder.amount !== registrationAmountPaise) {
-          console.error(
-            `[Payment Verification Error] Razorpay order amount (${rzpOrder.amount} paise) !== expected amount (${expectedAmountPaise} paise) or registration amount (${registrationAmountPaise} paise)`
-          );
-          throw new ApiError(400, "Payment amount mismatch with Razorpay order record");
-        }
-      }
-
-      // Fetch Razorpay Payment
-      const rzpPayment = await razorpayService.fetchPayment(paymentId);
-      if (!rzpPayment || (rzpPayment.status !== "captured" && rzpPayment.status !== "authorized")) {
-        registration.paymentStatus = "failed";
-        await registration.save();
-        throw new ApiError(
-          400,
-          `Razorpay payment status is not successful. Status: ${rzpPayment?.status || "unknown"}`
-        );
-      }
-
-      if (rzpPayment.amount && rzpPayment.amount !== expectedAmountPaise && rzpPayment.amount !== registrationAmountPaise) {
-        console.error(
-          `[Payment Verification Error] Razorpay payment amount (${rzpPayment.amount} paise) !== expected amount (${expectedAmountPaise} paise) or registration amount (${registrationAmountPaise} paise)`
-        );
-        throw new ApiError(400, "Payment amount mismatch with Razorpay payment record");
-      }
-
-      if (rzpPayment.order_id && rzpPayment.order_id !== orderId) {
-        throw new ApiError(400, "Payment order ID mismatch with Razorpay record");
-      }
-    } catch (err) {
-      if (err instanceof ApiError) throw err;
-      console.warn("Razorpay API fetch warning during verification:", err.message);
-    }
-  }
+  const effectivePaymentId = paymentId || cfVerify.paymentId || `cf_evt_${Date.now()}`;
 
   // Update registration record to paid & confirmed
-  registration.paymentId = paymentId;
-  registration.razorpaySignature = signature;
+  registration.paymentId = effectivePaymentId;
+  registration.cfPaymentId = effectivePaymentId;
   registration.paymentStatus = "paid";
   registration.registrationStatus = "confirmed";
   registration.paidAt = new Date();

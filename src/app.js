@@ -68,6 +68,16 @@ app.use(
 
                                   
 app.post(
+  "/api/v1/payment/webhook/cashfree",
+  express.raw({ type: "application/json", limit: "1mb" }),
+  paymentController.cashfreeWebhook,
+);
+app.post(
+  "/api/payment/webhook/cashfree",
+  express.raw({ type: "application/json", limit: "1mb" }),
+  paymentController.cashfreeWebhook,
+);
+app.post(
   "/api/v1/payment/webhook/razorpay",
   express.raw({ type: "application/json", limit: "1mb" }),
   paymentController.razorpayWebhook,

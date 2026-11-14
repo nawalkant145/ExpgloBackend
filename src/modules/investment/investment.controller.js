@@ -29,6 +29,8 @@ const createOrder = asyncHandler(async (req, res) => {
 const verifyPayment = asyncHandler(async (req, res) => {
   const inv = await investmentService.verifyPayment({
     investmentId: req.params.id,
+    orderId: req.body.orderId || req.body.order_id || req.body.razorpay_order_id,
+    paymentId: req.body.paymentId || req.body.payment_id || req.body.cf_payment_id || req.body.razorpay_payment_id,
     razorpayOrderId: req.body.razorpay_order_id,
     razorpayPaymentId: req.body.razorpay_payment_id,
     razorpaySignature: req.body.razorpay_signature,
@@ -36,10 +38,10 @@ const verifyPayment = asyncHandler(async (req, res) => {
   res.json(new ApiResponse(200, { investment: inv }, "Payment verified"));
 });
 
-                                            
 const webhook = asyncHandler(async (req, res) => {
-  const sig = req.headers["x-razorpay-signature"];
-  const result = await investmentService.handleWebhook(req.body, sig);
+  const sig = req.headers["x-webhook-signature"] || req.headers["x-razorpay-signature"];
+  const timestamp = req.headers["x-webhook-timestamp"] || "";
+  const result = await investmentService.handleWebhook(req.body, sig, timestamp);
   res.json({ ok: true, ...result });
 });
 

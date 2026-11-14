@@ -2,21 +2,8 @@ const crypto = require("crypto");
 const Investment = require("./investment.model");
 const Video = require("../video/video.model");
 const User = require("../user/user.model");
+const cashfreeService = require("../payment/cashfree.service");
 const ApiError = require("../../utils/ApiError");
-
-let razorpayClient = null;
-const getRazorpay = () => {
-  if (razorpayClient) return razorpayClient;
-  if (!process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET) {
-    return null;
-  }
-  const Razorpay = require("razorpay");
-  razorpayClient = new Razorpay({
-    key_id: process.env.RAZORPAY_KEY_ID,
-    key_secret: process.env.RAZORPAY_KEY_SECRET,
-  });
-  return razorpayClient;
-};
 
 const expressInterest = async (
   investorId,
@@ -240,101 +227,87 @@ const createPaymentOrder = async (investmentId, userId) => {
     throw new ApiError(400, "Investment amount must be set");
   }
 
-  const razorpay = getRazorpay();
-  if (!razorpay) throw new ApiError(500, "Payment gateway not configured");
-
-  // Determine amount in paise safely (prevent double conversion if inv.amount was stored in paise)
-  let amountInPaise;
+  // Determine amount in Rupees safely (Cashfree expects Rupees)
+  let amountInRupees;
   if (inv.amount > 100000 && Number.isInteger(inv.amount)) {
-    // Already in paise (e.g. 399989 paise)
-    amountInPaise = Math.round(inv.amount);
+    amountInRupees = inv.amount / 100;
   } else {
-    // In Rupees (e.g. 3999.89 Rupees -> 399989 paise)
-    amountInPaise = Math.round(inv.amount * 100);
+    amountInRupees = Number(inv.amount);
   }
 
-  // Maximum allowed per-transaction amount for Razorpay Checkout
-  const MAX_ONLINE_PAYMENT_PAISE = Number(process.env.RAZORPAY_MAX_AMOUNT_PAISE) || 50000000; // ₹5,00,000
-  if (amountInPaise > MAX_ONLINE_PAYMENT_PAISE) {
-    throw new ApiError(
-      400,
-      `Payment amount (₹${(amountInPaise / 100).toLocaleString("en-IN")}) exceeds maximum online transaction limit of ₹${(MAX_ONLINE_PAYMENT_PAISE / 100).toLocaleString("en-IN")} allowed per transaction. Please contact support or use bank transfer for large investment rounds.`
-    );
-  }
-
-  const order = await razorpay.orders.create({
-    amount: amountInPaise,
-    currency: "INR",
-    receipt: `inv_${inv._id}`,
-    notes: {
-      investmentId: inv._id.toString(),
-      founderId: inv.founderId.toString(),
-      investorId: userId.toString(),
+  const user = await User.findById(userId);
+  const orderId = `inv_${inv._id.toString().slice(-6)}_${Date.now().toString(36)}`;
+  const cfOrder = await cashfreeService.createOrder({
+    orderId,
+    orderAmount: amountInRupees,
+    orderCurrency: "INR",
+    customerDetails: {
+      customerId: userId.toString(),
+      customerName: user?.fullName || user?.name || "Investor",
+      customerEmail: user?.email || "investor@expglo.com",
+      customerPhone: user?.phone || user?.phoneNumber || "9999999999",
     },
+    orderNote: `Startup Investment: ${inv._id}`,
   });
 
-  inv.razorpayOrderId = order.id;
+  inv.orderId = cfOrder.order_id;
+  inv.razorpayOrderId = cfOrder.order_id;
+  inv.paymentSessionId = cfOrder.payment_session_id;
   await inv.save();
-
-  console.log("[RAZORPAY_ORDER_CREATED]", {
-    investmentId: inv._id.toString(),
-    orderId: order.id,
-  });
 
   return {
     investment: inv,
-    order,
-    keyId: process.env.RAZORPAY_KEY_ID,
+    orderId: cfOrder.order_id,
+    paymentSessionId: cfOrder.payment_session_id,
+    order: {
+      id: cfOrder.order_id,
+      amount: Math.round(amountInRupees * 100),
+      currency: "INR",
+    },
   };
 };
 
                                                              
-const verifyPayment = async ({
-  investmentId,
-  razorpayOrderId,
-  razorpayPaymentId,
-  razorpaySignature,
-}) => {
+const verifyPayment = async (payload = {}) => {
+  const {
+    investmentId,
+    orderId,
+    paymentId,
+    razorpayOrderId,
+    razorpayPaymentId,
+  } = payload;
+
   let inv = await Investment.findById(investmentId);
-  if (!inv && razorpayOrderId) {
-    inv = await Investment.findOne({ razorpayOrderId });
+  const effectiveOrderId = orderId || razorpayOrderId;
+  if (!inv && effectiveOrderId) {
+    inv = await Investment.findOne({
+      $or: [{ orderId: effectiveOrderId }, { razorpayOrderId: effectiveOrderId }],
+    });
   }
   if (!inv) throw new ApiError(404, "Investment not found");
 
-  console.log("[PAYMENT_VERIFICATION_ATTEMPT]", {
-    investmentId: inv._id.toString(),
-    razorpayOrderId,
-    razorpayPaymentId,
-    currentStatus: inv.status,
-  });
+  const effectivePaymentId = paymentId || razorpayPaymentId;
 
-                                                 
-  if (inv.status === "paid" && inv.razorpayPaymentId === razorpayPaymentId) {
+  if (inv.status === "paid") {
     return inv;
   }
 
-  if (inv.razorpayOrderId && razorpayOrderId && inv.razorpayOrderId !== razorpayOrderId) {
-    throw new ApiError(400, "Order ID mismatch");
-  }
-
-  const expected = crypto
-    .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET)
-    .update(`${razorpayOrderId}|${razorpayPaymentId}`)
-    .digest("hex");
-
-  if (expected !== razorpaySignature) {
+  const cfVerify = await cashfreeService.verifyPayment(effectiveOrderId || inv.orderId || inv.razorpayOrderId);
+  if (!cfVerify || !cfVerify.isPaid) {
     inv.status = "failed";
     await inv.save();
-    throw new ApiError(400, "Invalid payment signature");
+    throw new ApiError(400, "Cashfree payment verification failed for investment");
   }
 
-                                                    
+  const confirmedPaymentId = effectivePaymentId || cfVerify.paymentId || `cf_inv_${Date.now()}`;
+
   const updated = await Investment.findOneAndUpdate(
     { _id: inv._id, status: { $ne: "paid" } },
     {
-      razorpayOrderId: razorpayOrderId || inv.razorpayOrderId,
-      razorpayPaymentId,
-      razorpaySignature,
+      orderId: effectiveOrderId || inv.orderId,
+      cfPaymentId: confirmedPaymentId,
+      razorpayOrderId: effectiveOrderId || inv.razorpayOrderId,
+      razorpayPaymentId: confirmedPaymentId,
       status: "paid",
       stage: "completed",
       paidAt: new Date(),
