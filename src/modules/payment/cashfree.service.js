@@ -67,7 +67,7 @@ const createOrder = async ({
   orderMeta = {},
   orderNote = "",
 }) => {
-  const { appId, secretKey, baseUrl } = getCashfreeConfig();
+  const { appId, secretKey, baseUrl, isProduction } = getCashfreeConfig();
 
   // Validate amount
   const amount = Number(orderAmount);
