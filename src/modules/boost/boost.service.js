@@ -96,10 +96,13 @@ const createOrder = async (founderId, { videoId, tier }) => {
     boost,
     orderId: cfOrder.order_id,
     paymentSessionId: cfOrder.payment_session_id,
+    environment: cfOrder.environment,
     order: {
       id: cfOrder.order_id,
       amount: Math.round(tierDef.price * 100),
       currency: "INR",
+      paymentSessionId: cfOrder.payment_session_id,
+      environment: cfOrder.environment,
     },
   };
 };

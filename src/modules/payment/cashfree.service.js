@@ -126,6 +126,7 @@ const createOrder = async ({
       order_currency: payload.order_currency,
       payment_session_id: `session_mock_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`,
       order_status: "ACTIVE",
+      environment: "sandbox",
       isDevMock: true,
     };
   }
@@ -144,6 +145,7 @@ const createOrder = async ({
       order_currency: data.order_currency,
       payment_session_id: data.payment_session_id,
       order_status: data.order_status,
+      environment: isProduction ? "production" : "sandbox",
       raw: data,
     };
   } catch (err) {

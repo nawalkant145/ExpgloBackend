@@ -398,46 +398,7 @@ const createRegistrationOrder = async (eventId, data, user = null) => {
     pendingReg.amount = payableAmount;
     if (user && user._id) pendingReg.userId = user._id;
 
-    if (
-      pendingReg.orderId &&
-      pendingReg.paymentSessionId &&
-      pendingReg.paymentStatus === "pending" &&
-      isSamePassAndAmount &&
-      isOrderRecent
-    ) {
-      await pendingReg.save();
-      return {
-        success: true,
-        orderId: pendingReg.orderId,
-        paymentSessionId: pendingReg.paymentSessionId,
-        order: {
-          id: pendingReg.orderId,
-          amount: amountInSubunits,
-          currency: pendingReg.currency || "INR",
-        },
-        registrationId: pendingReg._id,
-        reusedPendingOrder: true,
-        event: {
-          id: event._id,
-          title: event.title,
-          startDate: event.startDate,
-          location: event.location,
-        },
-        summary: {
-          eventTitle: event.title,
-          fullName,
-          email: rawEmail,
-          phoneNumber: normalizedPhone,
-          participantType,
-          selectedPass: passInfo.title,
-          quantity,
-          unitPrice,
-          amount: payableAmount,
-        },
-      };
-    }
-
-    // Create fresh Cashfree order for updated pending registration
+    // Always create a fresh Cashfree order session for pending registration
     const receipt = `evt_${eventId.toString().slice(-6)}_${Date.now().toString(36)}`;
     const cfOrder = await cashfreeService.createOrder({
       orderId: receipt,
@@ -465,10 +426,13 @@ const createRegistrationOrder = async (eventId, data, user = null) => {
       success: true,
       orderId: cfOrder.order_id,
       paymentSessionId: cfOrder.payment_session_id,
+      environment: cfOrder.environment,
       order: {
         id: cfOrder.order_id,
         amount: Math.round(payableAmount * 100),
         currency: cfOrder.order_currency || "INR",
+        paymentSessionId: cfOrder.payment_session_id,
+        environment: cfOrder.environment,
       },
       registrationId: pendingReg._id,
       reusedPendingOrder: false,
@@ -530,10 +494,13 @@ const createRegistrationOrder = async (eventId, data, user = null) => {
     success: true,
     orderId: cfOrder.order_id,
     paymentSessionId: cfOrder.payment_session_id,
+    environment: cfOrder.environment,
     order: {
       id: cfOrder.order_id,
       amount: Math.round(payableAmount * 100),
       currency: cfOrder.order_currency || "INR",
+      paymentSessionId: cfOrder.payment_session_id,
+      environment: cfOrder.environment,
     },
     registrationId: regDoc._id,
     reusedPendingOrder: false,

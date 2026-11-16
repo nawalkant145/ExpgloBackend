@@ -133,12 +133,15 @@ const createCourseOrder = async (user, courseId) => {
     success: true,
     orderId: order.order_id,
     paymentSessionId: order.payment_session_id,
+    environment: order.environment,
     amount: amountInPaise,
     currency: "INR",
     order: {
       id: order.order_id,
       amount: amountInPaise,
       currency: "INR",
+      paymentSessionId: order.payment_session_id,
+      environment: order.environment,
     },
     paymentId: paymentRecord._id,
   };
@@ -238,12 +241,15 @@ const guestCreateCourseOrder = async (courseId) => {
     success: true,
     orderId: order.order_id,
     paymentSessionId: order.payment_session_id,
+    environment: order.environment,
     amount: amountInPaise,
     currency: "INR",
     order: {
       id: order.order_id,
       amount: amountInPaise,
       currency: "INR",
+      paymentSessionId: order.payment_session_id,
+      environment: order.environment,
     },
     paymentId: paymentRecord._id,
   };

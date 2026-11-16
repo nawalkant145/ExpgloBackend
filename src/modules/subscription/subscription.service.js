@@ -152,10 +152,13 @@ const createOrder = async (userId, { planId } = {}) => {
     subscription: sub,
     orderId: cfOrder.order_id,
     paymentSessionId: cfOrder.payment_session_id,
+    environment: cfOrder.environment,
     order: {
       id: cfOrder.order_id,
       amount: Math.round(plan.price * 100),
       currency: "INR",
+      paymentSessionId: cfOrder.payment_session_id,
+      environment: cfOrder.environment,
     },
   };
 };
@@ -200,11 +203,14 @@ const createAddonOrder = async (userId, { addonId }) => {
     subscription: sub,
     orderId: cfOrder.order_id,
     paymentSessionId: cfOrder.payment_session_id,
+    environment: cfOrder.environment,
     addon,
     order: {
       id: cfOrder.order_id,
       amount: Math.round(addon.price * 100),
       currency: "INR",
+      paymentSessionId: cfOrder.payment_session_id,
+      environment: cfOrder.environment,
     },
   };
 };

@@ -259,10 +259,13 @@ const createPaymentOrder = async (investmentId, userId) => {
     investment: inv,
     orderId: cfOrder.order_id,
     paymentSessionId: cfOrder.payment_session_id,
+    environment: cfOrder.environment,
     order: {
       id: cfOrder.order_id,
       amount: Math.round(amountInRupees * 100),
       currency: "INR",
+      paymentSessionId: cfOrder.payment_session_id,
+      environment: cfOrder.environment,
     },
   };
 };
