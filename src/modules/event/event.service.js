@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 const Event = require("./event.model");
 const EventRegistration = require("./eventRegistration.model");
+const User = require("../user/user.model");
 const cashfreeService = require("../payment/cashfree.service");
 const { sendEmail } = require("../../utils/sendEmail");
 const { generateEventRegistrationEmailHtml } = require("./eventEmail.template");
@@ -249,10 +250,21 @@ const createRegistrationOrder = async (eventId, data, user = null) => {
   const payableAmount = unitPrice * quantity;
   const amountInSubunits = passInfo.amountInSubunits * quantity;
 
+  // Resolve effective user ID: use logged-in user if available, or auto-link if email matches an existing registered user
+  let effectiveUserId = user?._id || null;
+  if (!effectiveUserId && rawEmail) {
+    try {
+      const existingUser = await User.findOne({ email: rawEmail }).select("_id").lean();
+      if (existingUser) {
+        effectiveUserId = existingUser._id;
+      }
+    } catch (_) {}
+  }
+
   // Build query to check for uncompleted/pending registration to reuse
   const queryConditions = [];
-  if (user && user._id) {
-    queryConditions.push({ eventId, userId: user._id });
+  if (effectiveUserId) {
+    queryConditions.push({ eventId, userId: effectiveUserId });
   }
   if (rawEmail) {
     queryConditions.push({ eventId, email: rawEmail });
@@ -284,12 +296,12 @@ const createRegistrationOrder = async (eventId, data, user = null) => {
       pendingReg.paymentStatus = "paid";
       pendingReg.registrationStatus = "confirmed";
       pendingReg.paidAt = new Date();
-      if (user && user._id) pendingReg.userId = user._id;
+      if (effectiveUserId) pendingReg.userId = effectiveUserId;
       freeReg = await pendingReg.save();
     } else {
       freeReg = await EventRegistration.create({
         eventId,
-        userId: user?._id || null,
+        userId: effectiveUserId,
         fullName,
         email: rawEmail,
         phoneNumber: normalizedPhone,
@@ -396,7 +408,7 @@ const createRegistrationOrder = async (eventId, data, user = null) => {
     pendingReg.selectedPass = selectedPassKey;
     pendingReg.quantity = quantity;
     pendingReg.amount = payableAmount;
-    if (user && user._id) pendingReg.userId = user._id;
+    if (effectiveUserId) pendingReg.userId = effectiveUserId;
 
     // Always create a fresh Cashfree order session for pending registration
     const receipt = `evt_${eventId.toString().slice(-6)}_${Date.now().toString(36)}`;
@@ -405,7 +417,7 @@ const createRegistrationOrder = async (eventId, data, user = null) => {
       orderAmount: payableAmount,
       orderCurrency: "INR",
       customerDetails: {
-        customerId: user ? user._id.toString() : `evt_g_${Date.now()}`,
+        customerId: effectiveUserId ? effectiveUserId.toString() : `evt_g_${Date.now()}`,
         customerName: fullName,
         customerEmail: rawEmail,
         customerPhone: normalizedPhone,
@@ -463,7 +475,7 @@ const createRegistrationOrder = async (eventId, data, user = null) => {
     orderAmount: payableAmount,
     orderCurrency: "INR",
     customerDetails: {
-      customerId: user ? user._id.toString() : `evt_g_${Date.now()}`,
+      customerId: effectiveUserId ? effectiveUserId.toString() : `evt_g_${Date.now()}`,
       customerName: fullName,
       customerEmail: rawEmail,
       customerPhone: normalizedPhone,
@@ -473,7 +485,7 @@ const createRegistrationOrder = async (eventId, data, user = null) => {
 
   const regDoc = await EventRegistration.create({
     eventId,
-    userId: user?._id || null,
+    userId: effectiveUserId,
     fullName,
     email: rawEmail,
     phoneNumber: normalizedPhone,
