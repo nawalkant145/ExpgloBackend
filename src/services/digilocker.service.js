@@ -2,20 +2,20 @@ const crypto = require("crypto");
 const digilockerConfig = require("../config/digilocker.config");
 const ApiError = require("../utils/ApiError");
 
-                                                                               
-                                                                                
-                                                                            
-                                                        
+
+
+
+
 
 const generateState = (userId, { signupSessionId } = {}) => {
   const payload = {
     ts: Date.now(),
   };
   if (signupSessionId) {
-                                       
+
     payload.signupSessionId = signupSessionId;
   } else {
-                                                      
+
     payload.userId = userId ? userId.toString() : undefined;
   }
   const payloadB64 = Buffer.from(JSON.stringify(payload)).toString("base64url");
@@ -46,11 +46,11 @@ const verifyState = (state) => {
   if (Date.now() - payload.ts > digilockerConfig.stateMaxAgeMs) {
     throw new ApiError(400, "DigiLocker session expired — please retry verification");
   }
-  return payload;                                     
+  return payload;
 };
 
 
-                                                                                
+
 
 const getAuthorizationUrl = (userId, { signupSessionId } = {}) => {
   const state = generateState(userId, { signupSessionId });
@@ -70,7 +70,7 @@ const getAuthorizationUrl = (userId, { signupSessionId } = {}) => {
 };
 
 
-                                                                                 
+
 
 const exchangeCodeForToken = async (code) => {
   if (digilockerConfig.mockMode) {
@@ -99,12 +99,12 @@ const exchangeCodeForToken = async (code) => {
   return res.json();
 };
 
-                                                                                  
-                                                                                
-                                                                               
-                                                                               
-                                                                            
-                                                            
+
+
+
+
+
+
 
 const fetchIssuedDocuments = async (accessToken) => {
   if (digilockerConfig.mockMode) {
@@ -141,7 +141,7 @@ const fetchDocumentContent = async (accessToken, uri) => {
   return res.text();
 };
 
-                                                                                         
+
 const extractAttr = (xml, attr) => {
   const match = xml.match(new RegExp(`${attr}="([^"]*)"`, "i"));
   return match ? match[1] : "";
@@ -159,7 +159,7 @@ const parsePanXml = (xml) => ({
   panNumber: extractAttr(xml, "panNumber"),
 });
 
-                                                                                                                                                                     
+
 const retrieveAndParseDocuments = async (accessToken) => {
   const issued = await fetchIssuedDocuments(accessToken);
   const documentsVerified = [];

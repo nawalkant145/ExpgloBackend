@@ -5,7 +5,7 @@ const notif = require("../modules/notification/notification.service");
 const { sendEmail } = require("../utils/sendEmail");
 const { getClient } = require("../config/redis");
 
-                                             
+
 const expirePitches = async () => {
   try {
     const expired = await Video.find({
@@ -30,7 +30,7 @@ const expirePitches = async () => {
   }
 };
 
-                                                              
+
 const flushViewCounts = async () => {
   try {
     const redis = getClient();
@@ -49,7 +49,7 @@ const flushViewCounts = async () => {
   }
 };
 
-                                               
+
 const expiryReminders = async () => {
   try {
     const window = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
@@ -72,12 +72,12 @@ const expiryReminders = async () => {
   }
 };
 
-                       
+
 const weeklyDigest = async () => {
   try {
     const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
 
-                                                                  
+
     const investors = await User.find({
       role: "investor",
       isActive: true,
@@ -110,7 +110,7 @@ const weeklyDigest = async () => {
       }
     }
 
-                                         
+
     const founders = await User.find({
       role: "founder",
       isActive: true,
@@ -141,7 +141,7 @@ const weeklyDigest = async () => {
   }
 };
 
-                                                         
+
 const cleanupExpiredBoosts = async () => {
   try {
     await Video.updateMany(
@@ -154,15 +154,15 @@ const cleanupExpiredBoosts = async () => {
 };
 
 const startCronJobs = () => {
-               
+
   cron.schedule("0 * * * *", expirePitches);
-                    
+
   cron.schedule("*/5 * * * *", flushViewCounts);
-                  
+
   cron.schedule("0 9 * * *", expiryReminders);
-                                  
+
   cron.schedule("0 2 * * *", cleanupExpiredBoosts);
-                                
+
   cron.schedule("0 9 * * 1", weeklyDigest);
   console.log("⏰ Cron jobs scheduled");
 };

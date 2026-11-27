@@ -17,7 +17,7 @@ const slugify = (text) =>
     .replace(/[^\w\-]+/g, "")
     .replace(/\-\-+/g, "-");
 
-                                             
+
 const createCourse = async (adminId, courseData, files = {}) => {
   const { title, description, category, level, price, tags, status } = courseData;
 
@@ -77,7 +77,7 @@ const createCourse = async (adminId, courseData, files = {}) => {
   return course;
 };
 
-                                                 
+
 const getAdminCourses = async (query = {}) => {
   const { status, limit = 50, page = 1 } = query;
   const filter = { status: { $ne: "deleted" } };
@@ -108,7 +108,7 @@ const getAdminCourses = async (query = {}) => {
   };
 };
 
-                                               
+
 const updateCourse = async (courseId, adminId, updateData, files = {}) => {
   const course = await Course.findOne({ _id: courseId, status: { $ne: "deleted" } });
   if (!course) {
@@ -170,7 +170,7 @@ const updateCourse = async (courseId, adminId, updateData, files = {}) => {
   return course;
 };
 
-                                       
+
 const deleteCourse = async (courseId, adminId) => {
   const course = await Course.findOne({ _id: courseId, status: { $ne: "deleted" } });
   if (!course) {
@@ -200,7 +200,7 @@ const deleteCourse = async (courseId, adminId) => {
   return { message: "Course deleted successfully" };
 };
 
-                                                                 
+
 const addLesson = async (courseId, adminId, lessonData, files = {}) => {
   const course = await Course.findOne({ _id: courseId, status: { $ne: "deleted" } });
   if (!course) {
@@ -298,7 +298,7 @@ const addLesson = async (courseId, adminId, lessonData, files = {}) => {
   return course;
 };
 
-                                                   
+
 const updateLesson = async (
   courseId,
   adminId,
@@ -373,7 +373,7 @@ const updateLesson = async (
   return course;
 };
 
-                                                       
+
 const deleteLesson = async (courseId, adminId, lessonId) => {
   const course = await Course.findOne({ _id: courseId, status: { $ne: "deleted" } });
   if (!course) {
@@ -404,7 +404,7 @@ const deleteLesson = async (courseId, adminId, lessonId) => {
   return course;
 };
 
-                                                      
+
 const getPublishedCourses = async (query = {}) => {
   const { category, level, search, limit = 20, page = 1 } = query;
   const filter = { status: "published" };
@@ -443,7 +443,7 @@ const getPublishedCourses = async (query = {}) => {
   };
 };
 
-                                                                                     
+
 const getCourseById = async (courseId, user = null) => {
   const course = await Course.findOne({
     _id: courseId,
@@ -456,12 +456,12 @@ const getCourseById = async (courseId, user = null) => {
 
   const isAdmin = user && user.role === "admin";
 
-                                                                    
+
   if (course.status !== "published" && !isAdmin) {
     throw new ApiError(403, "This course is not published yet");
   }
 
-                                            
+
   let isEnrolled = false;
   if (user && (user.role === "founder" || user.role === "investor")) {
     const enrollment = await Enrollment.findOne({
@@ -476,13 +476,13 @@ const getCourseById = async (courseId, user = null) => {
 
   const courseObj = course.toObject();
 
-                                                                   
+
   if (isAdmin || course.price === 0 || isEnrolled) {
     courseObj.isEnrolled = true;
     return courseObj;
   }
 
-                                                                       
+
   courseObj.isEnrolled = false;
   if (courseObj.modules && Array.isArray(courseObj.modules)) {
     courseObj.modules = courseObj.modules.map((mod) => {

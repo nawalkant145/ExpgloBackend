@@ -83,7 +83,7 @@ const receiptEmailHtml = ({ name, courseTitle, price, paymentMethod, transaction
 </html>
 `;
 
-                                                                         
+
 const purchaseAndEnroll = async (user, courseId, paymentData = {}) => {
   const { transactionId, paymentId, paymentMethod, amount } = paymentData;
 
@@ -96,12 +96,12 @@ const purchaseAndEnroll = async (user, courseId, paymentData = {}) => {
     throw new ApiError(400, "Cannot purchase a course that is not published");
   }
 
-                                                            
+
   const txId = transactionId || paymentId || `TXN${Date.now().toString(36).toUpperCase()}`;
   const method = paymentMethod || "Online Payment";
   const amountPaid = amount !== undefined ? Number(amount) : (course.price || 0);
 
-                                      
+
   let enrollment = await Enrollment.findOne({ userId: user._id, courseId });
   if (enrollment) {
     if (enrollment.status !== "active") {
@@ -111,7 +111,7 @@ const purchaseAndEnroll = async (user, courseId, paymentData = {}) => {
     return enrollment;
   }
 
-                                 
+
   enrollment = await Enrollment.create({
     userId: user._id,
     courseId,
@@ -123,10 +123,10 @@ const purchaseAndEnroll = async (user, courseId, paymentData = {}) => {
     progress: { completedLessons: [], lastLessonId: "" },
   });
 
-                                      
+
   await Course.findByIdAndUpdate(courseId, { $inc: { enrollmentCount: 1 } });
 
-                                                        
+
   if (user.email) {
     const formattedDate = new Date().toLocaleDateString("en-IN", {
       day: "2-digit",
@@ -155,7 +155,7 @@ const purchaseAndEnroll = async (user, courseId, paymentData = {}) => {
   return enrollment;
 };
 
-                                                                               
+
 const getMyEnrollments = async (userId) => {
   const enrollments = await Enrollment.find({ userId, status: "active" })
     .populate({
@@ -164,11 +164,11 @@ const getMyEnrollments = async (userId) => {
     })
     .sort({ enrolledAt: -1 });
 
-                                                        
+
   return enrollments.filter((e) => e.courseId && e.courseId.status !== "deleted");
 };
 
-                                                                
+
 const getEnrollmentDetails = async (userId, courseId) => {
   const enrollment = await Enrollment.findOne({ userId, courseId, status: "active" });
   if (!enrollment) {
@@ -177,7 +177,7 @@ const getEnrollmentDetails = async (userId, courseId) => {
   return enrollment;
 };
 
-                                              
+
 const updateProgress = async (userId, courseId, { lessonId, completed }) => {
   const enrollment = await Enrollment.findOne({ userId, courseId, status: "active" });
   if (!enrollment) {

@@ -1,6 +1,6 @@
-                                                                                                                                                                                                                                                                                                                                                                                                                                 
 
-                                                                   
+
+
 const BAD_WORDS = [
   "fuck",
   "fucker",
@@ -57,7 +57,7 @@ const BAD_WORDS = [
   "scammer",
   "fraud",
   "fraudster",
-                                  
+
   "chutiya",
   "chutiye",
   "bhenchod",
@@ -79,19 +79,19 @@ const BAD_WORDS = [
   "kanjar",
 ];
 
-                                                                  
-                                                                     
+
+
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-                                              
+
 const wordBoundaryRegex = new RegExp(
   `\\b(${BAD_WORDS.map(escapeRegex).join("|")})\\b`,
   "gi",
 );
 
-                                                                                
+
 const buildLooseRegex = (word) => {
-                                                     
+
   const pattern = word.split("").map(escapeRegex).join("[^a-zA-Z0-9]{0,2}");
   return new RegExp(`\\b${pattern}\\b`, "gi");
 };
@@ -103,15 +103,15 @@ const looseRegexes = BAD_WORDS.filter((w) => w.length >= 4).map(
 const censorWord = (match) =>
   "*".repeat(Math.max(3, match.replace(/[^a-zA-Z0-9]/g, "").length));
 
-                                                                                                                                                                                               
+
 const cleanText = (text, extraWords = []) => {
   if (!text || typeof text !== "string") return text;
   let cleaned = text.replace(wordBoundaryRegex, censorWord);
-                                   
+
   for (const rx of looseRegexes) {
     cleaned = cleaned.replace(rx, censorWord);
   }
-                                 
+
   if (extraWords && extraWords.length) {
     for (const w of extraWords) {
       if (!w) continue;
@@ -122,11 +122,11 @@ const cleanText = (text, extraWords = []) => {
   return cleaned;
 };
 
-                                                             
+
 const containsProfanity = (text) => {
   if (!text || typeof text !== "string") return false;
   if (wordBoundaryRegex.test(text)) {
-    wordBoundaryRegex.lastIndex = 0;                        
+    wordBoundaryRegex.lastIndex = 0;
     return true;
   }
   return looseRegexes.some((rx) => {
@@ -136,7 +136,7 @@ const containsProfanity = (text) => {
   });
 };
 
-                                                                                                                                                         
+
 const findProfanity = (text, extraWords = []) => {
   if (!text || typeof text !== "string") return [];
   const found = new Set();

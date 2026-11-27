@@ -9,15 +9,15 @@ const {
 
 console.log("=== Testing Pure AWS S3 Storage Module ===");
 
-                            
+
 const initialized = initialize();
 console.log("Initialization result:", initialized);
 
-                          
+
 const status = getStorageStatus();
 console.log("Storage Status:", JSON.stringify(status, null, 2));
 
-                                                         
+
 console.log("isCloudStorageEnabled():", isCloudStorageEnabled());
 
 const sampleUrl = "https://expglofund.s3.ap-south-2.amazonaws.com/uploads/test.jpg";

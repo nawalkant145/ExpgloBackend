@@ -12,22 +12,22 @@ const companySchema = new mongoose.Schema(
     CIN: { type: String, required: true, trim: true, index: true },
     companyPAN: { type: String, default: "", trim: true },
     registrationCertificate: { type: String, required: true },
-    
-                                                                                
+
+
     GST: { type: String, default: "", trim: true },
-    udyamNumber: { type: String, default: "", trim: true },                            
+    udyamNumber: { type: String, default: "", trim: true },
     startupIndiaCert: { type: String, default: "" },
-    moaUrl: { type: String, default: "" },                             
-    aoaUrl: { type: String, default: "" },                           
-    
-                                       
+    moaUrl: { type: String, default: "" },
+    aoaUrl: { type: String, default: "" },
+
+
     registeredOfficeAddress: { type: String, default: "" },
     website: { type: String, default: "" },
     businessEmail: { type: String, default: "", lowercase: true, trim: true },
     directors: [
       {
         name: { type: String, default: "" },
-        din: { type: String, default: "" },                                  
+        din: { type: String, default: "" },
         pan: { type: String, default: "" },
         email: { type: String, default: "" },
       },

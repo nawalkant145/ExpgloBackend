@@ -39,19 +39,19 @@ const getKycDetails = asyncHandler(async (req, res) => {
   res.json(new ApiResponse(200, kyc, "KYC details fetched"));
 });
 
-                                                                                 
 
-                                                             
-                                                                                                 
+
+
+
 const authorizeDigilocker = asyncHandler(async (req, res) => {
   const signupSessionId = req.query.signupSessionId || null;
 
   if (signupSessionId) {
-                                                               
+
     const { redirectUrl } = await kycService.initiateDigilockerVerification(null, { signupSessionId });
     res.status(200).json(new ApiResponse(200, { redirectUrl }, "DigiLocker authorization URL generated"));
   } else {
-                                      
+
     const { redirectUrl } = await kycService.initiateDigilockerVerification(req.user._id);
     res.status(200).json(new ApiResponse(200, { redirectUrl }, "DigiLocker authorization URL generated"));
   }
@@ -63,25 +63,25 @@ const digilockerCallback = asyncHandler(async (req, res) => {
 
   const frontendBase = process.env.FRONTEND_BASE_URL || "/";
 
-                                                                                          
+
   if (result.signupSessionId !== undefined || (result.status === "approved" && result.accessToken)) {
     if (result.status === "approved" && result.accessToken && result.refreshToken) {
-                                                              
+
       res.cookie("accessToken", result.accessToken, {
         ...cookieOptions,
-        maxAge: 15 * 60 * 1000,              
+        maxAge: 15 * 60 * 1000,
       });
       res.cookie("refreshToken", result.refreshToken, {
         ...cookieOptions,
-        maxAge: 30 * 24 * 60 * 60 * 1000,           
+        maxAge: 30 * 24 * 60 * 60 * 1000,
       });
       return res.redirect(`${frontendBase}/kyc?digilocker=approved&signup=1`);
     }
-                                                                    
+
     return res.redirect(`${frontendBase}/kyc?digilocker=failed&signup=1`);
   }
 
-                                      
+
   res.redirect(`${frontendBase}/kyc?digilocker=${result.status}`);
 });
 

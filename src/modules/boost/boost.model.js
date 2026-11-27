@@ -19,7 +19,7 @@ const boostSchema = new mongoose.Schema(
       enum: ["mini", "pro", "mega"],
       required: true,
     },
-    amount: { type: Number, required: true },       
+    amount: { type: Number, required: true },
     durationHours: { type: Number, required: true },
 
     orderId: { type: String, default: "" },
@@ -38,21 +38,21 @@ const boostSchema = new mongoose.Schema(
     startedAt: { type: Date },
     expiresAt: { type: Date, index: true },
 
-                                              
-                                                                             
-                                                                       
-                                                                           
-                                                               
+
+
+
+
+
     shownTo: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
   },
   { timestamps: true },
 );
 
-                             
+
 boostSchema.index({ videoId: 1, status: 1 });
-                                                     
+
 boostSchema.index({ status: 1, expiresAt: 1, shownTo: 1 });
-                                                          
+
 boostSchema.index({ videoId: 1, founderId: 1, status: 1, expiresAt: 1 });
 
 module.exports = mongoose.model("Boost", boostSchema);

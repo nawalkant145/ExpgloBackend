@@ -7,13 +7,13 @@ const {
   uploadDocument,
 } = require("../../middlewares/upload.middleware");
 
-// Public / shared profile routes
+
 router.get("/public/:userId", optionalAuthenticate, c.getPublicProfile);
 router.get("/followers/:userId?", optionalAuthenticate, c.getFollowers);
 router.get("/following/:userId?", optionalAuthenticate, c.getFollowingList);
 router.get("/following-check/:userId", optionalAuthenticate, c.checkFollowing);
 
-// Authenticated user actions
+
 router.use(authenticate);
 
 router.get("/profile", c.getProfile);
@@ -46,7 +46,7 @@ router.post("/block/:userId", c.blockUser);
 router.delete("/block/:userId", c.unblockUser);
 router.delete("/account", c.deleteAccount);
 
-// Follow toggle requires authentication
+
 router.post("/follow/:userId", c.followUser);
 
 module.exports = router;

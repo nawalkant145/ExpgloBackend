@@ -1,7 +1,7 @@
 const rateLimit = require("express-rate-limit");
 
-                                                                             
-                                                                         
+
+
 const globalLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 600,
@@ -13,8 +13,8 @@ const globalLimiter = rateLimit({
   },
 });
 
-                                                                          
-                                                        
+
+
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 30,
@@ -27,7 +27,7 @@ const authLimiter = rateLimit({
   },
 });
 
-                                                                          
+
 const otpLimiter = rateLimit({
   windowMs: 10 * 60 * 1000,
   max: 8,
@@ -40,9 +40,9 @@ const otpLimiter = rateLimit({
   },
 });
 
-                                                                            
-                                                                             
-                                                      
+
+
+
 const otpVerifyLimiter = rateLimit({
   windowMs: 10 * 60 * 1000,
   max: 30,

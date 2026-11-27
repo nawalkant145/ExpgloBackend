@@ -47,17 +47,18 @@ export default function Footer({ apiEndpoint = "/api/v1/newsletter/subscribe" })
   return (
     <footer className="w-full bg-white border-t-4 border-[#0B4A33] shadow-xl relative overflow-hidden selection:bg-[#EAF4F0] selection:text-[#0B4A33]">
       <div className="absolute inset-0 pointer-events-none overflow-hidden z-0">
-        <div 
+        <div
           className="absolute bottom-0 right-0 w-[650px] h-[360px] opacity-90"
           style={{
             backgroundImage: 'radial-gradient(circle at 90% 100%, rgba(234, 244, 240, 0.8) 0%, rgba(255, 255, 255, 0) 65%)'
           }}
         />
 
-        <svg 
-          className="absolute bottom-0 right-0 w-full max-w-[850px] h-[300px] opacity-40" 
-          viewBox="0 0 850 300" 
-          fill="none" 
+
+        <svg
+          className="absolute bottom-0 right-0 w-full max-w-[850px] h-[300px] opacity-40"
+          viewBox="0 0 850 300"
+          fill="none"
           xmlns="http://www.w3.org/2000/svg"
         >
           <path d="M0 250C220 190 420 290 640 220C740 185 790 145 850 100V300H0V250Z" fill="#E2F1EC" fillOpacity="0.55"/>
@@ -66,11 +67,12 @@ export default function Footer({ apiEndpoint = "/api/v1/newsletter/subscribe" })
           <path d="M120 280C370 230 580 250 850 185" stroke="#0B4A33" strokeOpacity="0.07" strokeWidth="1"/>
         </svg>
 
-        <svg 
-          className="absolute -bottom-14 -right-14 w-[420px] h-[420px] opacity-[0.14] text-[#0B4A33]" 
-          viewBox="0 0 200 200" 
-          fill="none" 
-          stroke="currentColor" 
+
+        <svg
+          className="absolute -bottom-14 -right-14 w-[420px] h-[420px] opacity-[0.14] text-[#0B4A33]"
+          viewBox="0 0 200 200"
+          fill="none"
+          stroke="currentColor"
           strokeWidth="1.2"
         >
           <circle cx="100" cy="100" r="85" strokeWidth="1.4" />
@@ -83,11 +85,13 @@ export default function Footer({ apiEndpoint = "/api/v1/newsletter/subscribe" })
           <path d="M70 45 Q85 40 95 55 T115 65 T130 50 T120 80 T90 95 T75 80 Z" fill="currentColor" fillOpacity="0.18" stroke="none"/>
           <path d="M105 110 Q125 115 135 130 T125 155 T100 160 T90 135 Z" fill="currentColor" fillOpacity="0.18" stroke="none"/>
         </svg>
+
       </div>
+
 
       <div className="relative z-10 max-w-7xl mx-auto px-6 sm:px-10 lg:px-12 pt-14 pb-8">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-8 lg:gap-6 pb-12 items-start">
-          
+
           <div className="lg:col-span-3 flex flex-col justify-between pr-0 lg:pr-2">
             <div>
               <div className="mb-4">
@@ -98,14 +102,18 @@ export default function Footer({ apiEndpoint = "/api/v1/newsletter/subscribe" })
                 />
               </div>
 
+
               <h3 className="text-[#0B4A33] font-bold text-base leading-snug mb-3 max-w-xs">
                 Where great ideas meet the capital to change the world.
               </h3>
 
+
               <p className="text-[#5C7267] text-xs sm:text-sm leading-relaxed mb-6 max-w-xs">
                 A pitch & investment marketplace connecting visionary founders with forward-looking investors.
               </p>
+
             </div>
+
 
             <div className="flex items-center gap-2.5">
               {[
@@ -126,112 +134,149 @@ export default function Footer({ apiEndpoint = "/api/v1/newsletter/subscribe" })
                       <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/>
                       <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/>
                     </svg>
+
                   ) : (
                     <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
                       <path d={item.icon} />
+
                     </svg>
+
                   )}
                 </a>
+
               ))}
             </div>
+
           </div>
+
 
           <div className="lg:col-span-2">
             <h4 className="text-[#0B4A33] font-bold text-xs tracking-wider uppercase mb-4">
               PLATFORM
             </h4>
+
             <ul className="space-y-3 text-sm">
               {['For Founders', 'For Investors', 'Discover Pitches', 'Courses', 'Events'].map((link) => (
                 <li key={link}>
                   <a href={`#${link.toLowerCase().replace(/\s+/g, '-')}`} className="text-[#5C7267] hover:text-[#0B4A33] transition-colors duration-200 font-medium inline-block">
                     {link}
                   </a>
+
                 </li>
+
               ))}
             </ul>
+
           </div>
+
 
           <div className="lg:col-span-2">
             <h4 className="text-[#0B4A33] font-bold text-xs tracking-wider uppercase mb-4">
               COMPANY
             </h4>
+
             <ul className="space-y-3 text-sm">
               {['About Us', 'Contact Us'].map((link) => (
                 <li key={link}>
                   <a href={`#${link.toLowerCase().replace(/\s+/g, '-')}`} className="text-[#5C7267] hover:text-[#0B4A33] transition-colors duration-200 font-medium inline-block">
                     {link}
                   </a>
+
                 </li>
+
               ))}
             </ul>
+
           </div>
+
 
           <div className="lg:col-span-2">
             <h4 className="text-[#0B4A33] font-bold text-xs tracking-wider uppercase mb-4">
               LEGAL
             </h4>
+
             <ul className="space-y-3 text-sm">
               {['Privacy Policy', 'Terms of Service', 'Refund Policy'].map((link) => (
                 <li key={link}>
                   <a href={`#${link.toLowerCase().replace(/\s+/g, '-')}`} className="text-[#5C7267] hover:text-[#0B4A33] transition-colors duration-200 font-medium inline-block">
                     {link}
                   </a>
+
                 </li>
+
               ))}
             </ul>
+
           </div>
+
 
           <div className="lg:col-span-3">
             <h4 className="text-[#0B4A33] font-bold text-xl sm:text-2xl tracking-tight mb-2">
               Stay in the loop
             </h4>
+
             <p className="text-[#5C7267] text-xs sm:text-sm mb-4 leading-relaxed">
               Get the latest updates on new pitches, events and opportunities.
             </p>
 
+
             <form onSubmit={handleSubscribe} className="mb-2.5">
               <div className="flex flex-col sm:flex-row items-stretch gap-2">
-                <input 
-                  type="email" 
+                <input
+                  type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  required 
-                  placeholder="Enter your email address" 
+                  required
+                  placeholder="Enter your email address"
                   className="flex-1 bg-white border border-slate-200 text-slate-800 text-sm rounded-lg px-3.5 py-2.5 focus:outline-none focus:border-[#0B4A33] focus:ring-2 focus:ring-[#0B4A33]/20 transition-all placeholder:text-slate-400 min-w-0"
                 />
-                <button 
-                  type="submit" 
+                <button
+                  type="submit"
                   disabled={loading}
                   className="bg-[#0B4A33] hover:bg-[#073524] active:scale-[0.98] text-white text-sm font-semibold rounded-lg px-5 py-2.5 transition-all duration-200 flex items-center justify-center gap-2 shadow-xs hover:shadow-md cursor-pointer flex-shrink-0 disabled:opacity-75"
                 >
                   <span>{loading ? 'Subscribing...' : 'Subscribe'}</span>
+
                 </button>
+
               </div>
+
             </form>
-            
+
+
             {status.message && (
               <div className={`text-xs font-medium mb-1.5 flex items-center gap-1.5 ${status.type === 'error' ? 'text-rose-600' : 'text-emerald-700'}`}>
                 <span>{status.message}</span>
+
               </div>
+
             )}
 
             <p className="text-[#5C7267] text-[11px] sm:text-xs">
               No spam. Just meaningful updates.
             </p>
+
           </div>
 
+
         </div>
+
 
         <div className="pt-6 border-t border-slate-200/70 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs sm:text-sm text-[#5C7267]">
           <p className="font-medium text-slate-500">
             © 2026 EXPGLO FUND. All rights reserved.
           </p>
+
           <p className="text-[#0B4A33] font-semibold tracking-wide">
             Built for founders, backed by conviction.
           </p>
+
         </div>
 
+
       </div>
+
     </footer>
+
   );
 }

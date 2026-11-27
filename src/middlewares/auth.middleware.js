@@ -3,17 +3,17 @@ const asyncHandler = require("../utils/asyncHandler");
 const { verifyAccessToken } = require("../utils/generateToken");
 const User = require("../modules/user/user.model");
 
-                                                                
+
 const authenticate = asyncHandler(async (req, res, next) => {
   let token;
 
-                             
+
   const authHeader = req.headers.authorization;
   if (authHeader && authHeader.startsWith("Bearer ")) {
     token = authHeader.split(" ")[1];
   }
 
-                             
+
   if (!token && req.cookies?.accessToken) {
     token = req.cookies.accessToken;
   }
@@ -51,9 +51,9 @@ const authenticate = asyncHandler(async (req, res, next) => {
   next();
 });
 
-                                                                
-                                                                              
-                                                                                       
+
+
+
 const optionalAuthenticate = async (req, res, next) => {
   try {
     let token;

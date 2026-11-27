@@ -13,7 +13,7 @@ const { sendEmail } = require("../../utils/sendEmail");
 const { safeDeleteFromS3 } = require("../../utils/s3Upload");
 const audit = require("../audit/audit.service");
 
-                                                   
+
 const dashboard = async () => {
   const since7d = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
   const since24h = new Date(Date.now() - 24 * 60 * 60 * 1000);
@@ -98,7 +98,7 @@ const dashboard = async () => {
   };
 };
 
-                               
+
 const stats = async ({ days = 30 } = {}) => {
   const since = new Date(Date.now() - Number(days) * 24 * 60 * 60 * 1000);
 
@@ -140,7 +140,7 @@ const stats = async ({ days = 30 } = {}) => {
   return { userGrowth, videoUploads, investmentAmounts };
 };
 
-                                                   
+
 const listUsers = async ({
   role,
   search,
@@ -249,7 +249,7 @@ const unbanUser = async (userId, adminId) => {
   return user;
 };
 
-                                                   
+
 const suspendUser = async (userId, days, reason, adminId) => {
   if (userId.toString() === adminId.toString()) {
     throw new ApiError(400, "Cannot suspend yourself");
@@ -299,7 +299,7 @@ const unsuspendUser = async (userId, adminId) => {
   return user;
 };
 
-                                                                     
+
 const impersonateUser = async (userId, adminId) => {
   if (userId.toString() === adminId.toString()) {
     throw new ApiError(400, "Cannot impersonate yourself");
@@ -310,7 +310,7 @@ const impersonateUser = async (userId, adminId) => {
     throw new ApiError(403, "Cannot impersonate another admin");
   }
   const { generateAccessToken } = require("../../utils/generateToken");
-                                                                           
+
   const token = generateAccessToken({
     _id: user._id.toString(),
     role: user.role,
@@ -328,7 +328,7 @@ const impersonateUser = async (userId, adminId) => {
 };
 
 const editUser = async (userId, updates, adminId) => {
-                                           
+
   const allowed = [
     "name",
     "phone",
@@ -419,7 +419,7 @@ const deleteUserHard = async (userId, adminId) => {
   const user = await User.findById(userId);
   if (!user) throw new ApiError(404, "User not found");
 
-            
+
   const videos = await Video.find({ founderId: userId });
   for (const v of videos) {
     if (v.videoKey) await safeDeleteFromS3(v.videoKey);
@@ -444,7 +444,7 @@ const deleteUserHard = async (userId, adminId) => {
   return { ok: true };
 };
 
-                                                   
+
 const listVideos = async ({ status, founderId, limit = 30, cursor }) => {
   limit = Math.min(Number(limit) || 30, 100);
   const q = {};
@@ -555,7 +555,7 @@ const forceDeleteVideo = async (videoId, adminId, reason) => {
   const video = await Video.findById(videoId);
   if (!video) throw new ApiError(404, "Video not found");
 
-                                                                       
+
   video.status = "deleted";
   video.deletedAt = new Date();
   video.rejectionReason = reason || "Removed by admin";
@@ -578,7 +578,7 @@ const forceDeleteVideo = async (videoId, adminId, reason) => {
   return { ok: true };
 };
 
-                                                                    
+
 const purgeVideo = async (videoId, adminId) => {
   const video = await Video.findById(videoId);
   if (!video) throw new ApiError(404, "Video not found");
@@ -598,7 +598,7 @@ const purgeVideo = async (videoId, adminId) => {
   return { ok: true };
 };
 
-                               
+
 const restoreVideo = async (videoId, adminId) => {
   const video = await Video.findById(videoId);
   if (!video) throw new ApiError(404, "Video not found");
@@ -619,7 +619,7 @@ const restoreVideo = async (videoId, adminId) => {
   return video;
 };
 
-                                                       
+
 const listTrash = async ({ limit = 50, cursor } = {}) => {
   limit = Math.min(Number(limit) || 50, 100);
   const q = { status: "deleted" };
@@ -637,7 +637,7 @@ const listTrash = async ({ limit = 50, cursor } = {}) => {
   };
 };
 
-                                                              
+
 const Company = require("../company/company.model");
 const InvestmentKYC = require("../investmentKyc/investmentKyc.model");
 const RiskAssessment = require("../risk/risk.model");
@@ -676,9 +676,9 @@ const getOperationalKpis = async () => {
     User.countDocuments({ verificationLevel: 2 }),
     User.countDocuments({ verificationLevel: 3 }),
     User.countDocuments({ verificationLevel: 4 }),
-                                                                                   
+
     KYC.countDocuments({ verificationMethod: "digilocker", manualReviewRequired: true, verificationStatus: "under_review" }),
-                                                                   
+
     KYC.countDocuments({ verificationMethod: "digilocker", verificationStatus: "approved" }),
   ]);
 
@@ -731,9 +731,9 @@ const getPendingQueues = async (queueType = "personal") => {
   }
 
   if (queueType === "digilocker" || queueType === "manual_review") {
-                                                                               
-                                                                                
-                                                                              
+
+
+
     const records = await KYC.find({
       verificationMethod: "digilocker",
       manualReviewRequired: true,
@@ -758,7 +758,7 @@ const getPendingQueues = async (queueType = "personal") => {
     }));
   }
 
-                                                                                   
+
   const pendingKycDocs = await KYC.find({
     verificationStatus: { $in: ["pending", "under_review", "submitted", "resubmitted"] },
   })
@@ -793,7 +793,7 @@ const approveDocuments = async (targetId, adminId, notes = "") => {
     kycDoc.reviewedBy = adminId;
     kycDoc.reviewedAt = new Date();
     if (notes) kycDoc.reviewNotes = notes;
-                                                                                      
+
     if (kycDoc.verificationMethod === "digilocker") {
       kycDoc.manualReviewRequired = false;
       kycDoc.verificationResult = "passed";
@@ -1009,7 +1009,7 @@ const completeDueDiligence = async (userId, adminId, notes = "") => {
   return { message: "Due Diligence marked as completed", user: user.toSafeJSON() };
 };
 
-                                                   
+
 const listReports = async ({ status, type, limit = 50, cursor }) => {
   limit = Math.min(Number(limit) || 50, 200);
   const q = {};
@@ -1050,7 +1050,7 @@ const resolveReport = async (
 
   const action = String(actionTaken || "").toLowerCase().trim();
 
-  // Apply action to reported video pitch
+
   if (r.reportedVideo) {
     if (["remove", "delete", "reject", "rejected", "removed"].some((a) => action.includes(a))) {
       await Video.findByIdAndUpdate(r.reportedVideo, {
@@ -1083,7 +1083,7 @@ const resolveReport = async (
     }
   }
 
-  // Apply action to reported user if ban/suspend specified
+
   if (r.reportedUser) {
     if (action.includes("ban")) {
       await User.findByIdAndUpdate(r.reportedUser, {
@@ -1108,7 +1108,7 @@ const resolveReport = async (
   return r;
 };
 
-                                                   
+
 const listAllComments = async ({ videoId, limit = 50, cursor }) => {
   limit = Math.min(Number(limit) || 50, 200);
   const q = {};
@@ -1172,7 +1172,7 @@ const deleteComment = async (commentId, adminId) => {
   return { ok: true };
 };
 
-                                                   
+
 const listInvestments = async ({ status, stage, limit = 30, cursor }) => {
   limit = Math.min(Number(limit) || 30, 100);
   const q = {};
@@ -1227,7 +1227,7 @@ const refundInvestment = async (investmentId, adminId, reason) => {
   return inv;
 };
 
-                                                      
+
 const freezeInvestment = async (investmentId, adminId, reason) => {
   const inv = await Investment.findByIdAndUpdate(
     investmentId,
@@ -1269,7 +1269,7 @@ const unfreezeInvestment = async (investmentId, adminId) => {
   return inv;
 };
 
-                                                              
+
 const exportInvestmentsCsv = async () => {
   const items = await Investment.find({})
     .sort({ createdAt: -1 })
@@ -1312,7 +1312,7 @@ const exportInvestmentsCsv = async () => {
   return [header, ...rows].join("\n");
 };
 
-                                                                     
+
 const detectSuspicious = async () => {
   const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
   const grouped = await Investment.aggregate([
@@ -1324,10 +1324,10 @@ const detectSuspicious = async () => {
         totalAmount: { $sum: "$amount" },
       },
     },
-    { $match: { count: { $gte: 5 } } },                              
+    { $match: { count: { $gte: 5 } } },
     { $sort: { count: -1 } },
   ]);
-                         
+
   const ids = grouped.map((g) => g._id);
   const users = await User.find({ _id: { $in: ids } })
     .select("name email")
@@ -1341,7 +1341,7 @@ const detectSuspicious = async () => {
   }));
 };
 
-                                                   
+
 const listCalls = async ({ status, limit = 30, cursor }) => {
   limit = Math.min(Number(limit) || 30, 100);
   const q = {};
@@ -1396,7 +1396,7 @@ const getChatMessages = async (chatId, { limit = 50, cursor }) => {
   };
 };
 
-                                                  
+
 const broadcastNotification = async (
   { title, body, role, sendEmail: shouldEmail },
   adminId,
@@ -1438,7 +1438,7 @@ const broadcastNotification = async (
   return { sent: count };
 };
 
-                                                  
+
 const auditLogs = (filters) => audit.list(filters);
 
 module.exports = {

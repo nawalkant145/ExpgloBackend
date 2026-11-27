@@ -1,7 +1,7 @@
 const mongoose = require("mongoose");
 
-                                                                            
-                                                                     
+
+
 const subscriptionSchema = new mongoose.Schema(
   {
     userId: {
@@ -13,7 +13,7 @@ const subscriptionSchema = new mongoose.Schema(
     planId: { type: String, required: true },
     itemType: { type: String, enum: ["subscription", "addon"], default: "subscription" },
     addonId: { type: String, default: "" },
-    amount: { type: Number, required: true },       
+    amount: { type: Number, required: true },
     durationDays: { type: Number, required: true },
 
     orderId: { type: String, default: "" },

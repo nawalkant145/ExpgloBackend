@@ -1,5 +1,5 @@
-// Deprecated: Cloudinary storage has been migrated to AWS S3.
-// Re-exporting S3 client configuration for backward compatibility.
+
+
 const aws = require("./aws");
 
 module.exports = {

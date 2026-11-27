@@ -3,11 +3,8 @@ const ApiError = require("../../utils/ApiError");
 const ApiResponse = require("../../utils/ApiResponse");
 const NewsletterSubscriber = require("./newsletter.model");
 
-/**
- * @desc Subscribe to EXPGLO FUND newsletter
- * @route POST /api/v1/newsletter/subscribe
- * @access Public
- */
+
+
 const subscribeNewsletter = asyncHandler(async (req, res) => {
   const { email, source } = req.body;
 
@@ -17,7 +14,7 @@ const subscribeNewsletter = asyncHandler(async (req, res) => {
 
   const cleanEmail = email.trim().toLowerCase();
 
-  // Check if subscriber already exists
+
   let subscriber = await NewsletterSubscriber.findOne({ email: cleanEmail });
 
   if (subscriber) {
@@ -26,7 +23,7 @@ const subscribeNewsletter = asyncHandler(async (req, res) => {
         new ApiResponse(200, { email: subscriber.email }, "You are already subscribed to the EXPGLO newsletter.")
       );
     }
-    // Re-activate if previously unsubscribed
+
     subscriber.status = "active";
     subscriber.subscribedAt = new Date();
     await subscriber.save();

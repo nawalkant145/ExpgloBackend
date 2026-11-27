@@ -46,15 +46,15 @@ const initiateCall = async (callerId, { receiverId, callType, type, chatId }) =>
   if (!isPhoneVerified(caller) || !isPhoneVerified(receiver)) {
     throw new ApiError(403, "Both users must be phone-verified to call");
   }
-  // Subscription check for investor calls/meeting room - commented out
-  // if (caller.role === "investor" && !caller.isProActive()) {
-  //   throw new ApiError(
-  //     403,
-  //     "Calls are a Pro feature. Upgrade to start audio/video calls.",
-  //   );
-  // }
 
-                                             
+
+
+
+
+
+
+
+
   let chat = null;
   if (chatId) {
     chat = await Chat.findById(chatId);
@@ -70,7 +70,7 @@ const initiateCall = async (callerId, { receiverId, callType, type, chatId }) =>
     });
   }
 
-                                                                                       
+
   const staleCutoff = new Date(Date.now() - 60 * 1000);
   await Call.updateMany(
     {
@@ -85,7 +85,7 @@ const initiateCall = async (callerId, { receiverId, callType, type, chatId }) =>
     { $set: { status: "ended", endedAt: new Date() } }
   );
 
-                                                                           
+
   await Call.updateMany(
     {
       $or: [
@@ -130,12 +130,12 @@ const accept = async (callId, userId) => {
     throw new ApiError(403, "Only participants can accept this call");
   }
 
-  // Idempotent: If call is already accepted, return existing active call session
+
   if (call.status === "accepted") {
     return { call, iceServers: ICE_SERVERS() };
   }
 
-  // Only the receiver can accept a ringing or initiated call
+
   if (!isReceiver) {
     throw new ApiError(403, "Only receiver can accept");
   }
@@ -148,7 +148,7 @@ const accept = async (callId, userId) => {
   call.answeredAt = new Date();
   await call.save();
 
-  // Notify caller via socket if accepted via HTTP API or background event
+
   try {
     const { getIO } = require("../../socket");
     const io = getIO();
@@ -362,7 +362,7 @@ const history = async (userId, { filter = "all", query = "", limit = 30, cursor 
   const hasMore = rawCalls.length > limit;
   let items = hasMore ? rawCalls.slice(0, limit) : rawCalls;
 
-                                                  
+
   items = items.map((c) => {
     const callerIdStr = c.callerId?._id ? c.callerId._id.toString() : c.callerId?.toString();
     const isCaller = callerIdStr === userId.toString();
@@ -386,7 +386,7 @@ const history = async (userId, { filter = "all", query = "", limit = 30, cursor 
     };
   });
 
-                                                                              
+
   if (query && typeof query === "string" && query.trim().length > 0) {
     const lowerQ = query.toLowerCase().trim();
     items = items.filter(

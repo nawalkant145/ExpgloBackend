@@ -1,6 +1,6 @@
 const mongoose = require("mongoose");
 
-                                                                                                                                                                                             
+
 const moderationFlagSchema = new mongoose.Schema(
   {
     contentType: {
@@ -20,9 +20,9 @@ const moderationFlagSchema = new mongoose.Schema(
       required: true,
       index: true,
     },
-                                                             
+
     originalText: { type: String, default: "" },
-                                      
+
     matchedTerms: [{ type: String }],
     reason: {
       type: String,

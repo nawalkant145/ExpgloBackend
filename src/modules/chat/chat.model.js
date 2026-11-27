@@ -45,13 +45,13 @@ const messageSchema = new mongoose.Schema(
       required: true,
     },
     message: { type: String, default: "" },
-    text: { type: String, default: "" },                              
+    text: { type: String, default: "" },
     messageType: {
       type: String,
       enum: ["text", "image", "video", "audio", "document", "link", "system"],
       default: "text",
     },
-    type: { type: String, default: "text" },                              
+    type: { type: String, default: "text" },
     attachment: {
       url: { type: String, default: "" },
       key: { type: String, default: "" },
@@ -59,7 +59,7 @@ const messageSchema = new mongoose.Schema(
       size: { type: Number, default: 0 },
       mimeType: { type: String, default: "" },
     },
-    fileUrl: { type: String, default: "" },                              
+    fileUrl: { type: String, default: "" },
     fileKey: { type: String, default: "" },
     status: {
       type: String,
@@ -72,7 +72,7 @@ const messageSchema = new mongoose.Schema(
     replyTo: { type: mongoose.Schema.Types.ObjectId, ref: "Message", default: null },
     deletedFor: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
     deletedEveryone: { type: Boolean, default: false },
-    isDeleted: { type: Boolean, default: false },                              
+    isDeleted: { type: Boolean, default: false },
     edited: { type: Boolean, default: false },
   },
   { timestamps: true },

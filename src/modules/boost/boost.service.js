@@ -6,7 +6,7 @@ const videoService = require("../video/video.service");
 const cashfreeService = require("../payment/cashfree.service");
 const ApiError = require("../../utils/ApiError");
 
-                                                                          
+
 const activateBoost = async (boost) => {
   const now = new Date();
   const expiresAt = new Date(now.getTime() + boost.durationHours * 3600 * 1000);
@@ -20,14 +20,14 @@ const activateBoost = async (boost) => {
     boostedUntil: expiresAt,
   });
 
-                                                              
+
   await videoService.invalidateFeedCache().catch(() => {});
   return boost;
 };
 
-                                                                              
-                                                                              
-                                      
+
+
+
 const createOrder = async (founderId, { videoId, tier }) => {
   const tierDef = BOOST_TIERS[tier];
   if (!tierDef) throw new ApiError(400, "Invalid boost tier");
@@ -43,15 +43,15 @@ const createOrder = async (founderId, { videoId, tier }) => {
 
   const now = new Date();
 
-                                                                  
+
   if (video.isBoosted && video.boostedUntil && video.boostedUntil > now) {
     throw new ApiError(400, "This pitch is already boosted");
   }
 
-                                                      
-                                                                       
-                                                                        
-                                                                 
+
+
+
+
   const existingActiveBoost = await Boost.findOne({
     videoId,
     founderId,
@@ -69,8 +69,8 @@ const createOrder = async (founderId, { videoId, tier }) => {
     amount: tierDef.price,
     durationHours: tierDef.durationHours,
     status: "pending",
-                                                                          
-                                                                         
+
+
   });
 
   const orderId = `boost_${boost._id.toString().slice(-6)}_${Date.now().toString(36)}`;
@@ -139,7 +139,7 @@ const verifyPayment = async (payload = {}) => {
   return boost;
 };
 
-                                                                  
+
 const getMyBoosts = async (founderId) => {
   await expireStale(founderId);
   return Boost.find({ founderId })
@@ -148,7 +148,7 @@ const getMyBoosts = async (founderId) => {
     .lean();
 };
 
-                                                                      
+
 const getActiveBoosts = async (founderId) => {
   await expireStale(founderId);
   const q = { status: "active", expiresAt: { $gt: new Date() } };
@@ -156,7 +156,7 @@ const getActiveBoosts = async (founderId) => {
   return Boost.find(q).lean();
 };
 
-                                                                   
+
 const expireStale = async (founderId) => {
   const now = new Date();
   const q = { status: "active", expiresAt: { $lte: now } };
@@ -173,32 +173,32 @@ const expireStale = async (founderId) => {
   if (stale.length) await videoService.invalidateFeedCache().catch(() => {});
 };
 
-                                                                    
-                        
-                                                                    
-                                                                    
-                                                                 
-                                                   
-  
-                                                                       
-                                                      
-                                                                   
+
+
+
+
+
+
+
+
+
+
 const recordShownTo = async (boostId, investorId) => {
   await Boost.findByIdAndUpdate(boostId, {
     $addToSet: { shownTo: investorId },
   });
 };
 
-                                                                    
-                                  
-                                                                    
-                                                                        
-                                                                      
-                                                                        
-                                                                  
-               
-  
-                                  
+
+
+
+
+
+
+
+
+
+
 const getActiveBoostedForFeed = async (investorId) => {
   const now = new Date();
   const boosts = await Boost.find({
@@ -215,17 +215,17 @@ const getActiveBoostedForFeed = async (investorId) => {
   }));
 };
 
-                                                                    
-                                            
-                                                                    
-                                              
-                                           
-                                                  
-                                                                             
-                                        
-                                              
-  
-                                                         
+
+
+
+
+
+
+
+
+
+
+
 const getDiagnostics = async (investorId) => {
   if (process.env.NODE_ENV === "production") {
     throw new ApiError(403, "Diagnostics endpoint is disabled in production");
@@ -297,12 +297,12 @@ module.exports = {
   verifyPayment,
   getMyBoosts,
   getActiveBoosts,
-                                                                     
+
   recordShownTo,
   getActiveBoostedForFeed,
-                                    
+
   getDiagnostics,
-                                                                             
+
   expireStale,
 };
 

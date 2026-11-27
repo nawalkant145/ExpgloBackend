@@ -3,7 +3,7 @@ const User = require("../user/user.model");
 const ApiError = require("../../utils/ApiError");
 const { getAdmin } = require("../../config/firebase");
 
-                             
+
 const pushFCM = async (fcmToken, { title, body, data = {} }) => {
   const admin = getAdmin();
   if (!admin || !fcmToken) return;
@@ -21,8 +21,8 @@ const pushFCM = async (fcmToken, { title, body, data = {} }) => {
   }
 };
 
-                                                                   
-                                                                    
+
+
 const TYPE_TO_PREF = {
   like: "likes",
   save: "saves",
@@ -43,31 +43,31 @@ const TYPE_TO_PREF = {
   account_security: "accountSecurity",
 };
 
-                                                     
+
 const send = async (userId, payload) => {
   const { type, title, body = "", data = {} } = payload;
 
-                                                                  
+
   const prefKey = TYPE_TO_PREF[type];
   if (prefKey) {
     try {
       const recipient = await User.findById(userId).select("notificationPrefs");
       if (recipient?.notificationPrefs?.[prefKey] === false) {
-        return null;                                            
+        return null;
       }
     } catch {}
   }
 
   const notif = await Notification.create({ userId, type, title, body, data });
 
-                           
+
   try {
     const { getIO } = require("../../socket");
     const io = getIO();
     if (io) io.to(userId.toString()).emit("notification", notif);
   } catch {}
 
-                      
+
   const user = await User.findById(userId).select("fcmToken");
   if (user?.fcmToken) {
     pushFCM(user.fcmToken, { title, body, data: { ...data, type } });

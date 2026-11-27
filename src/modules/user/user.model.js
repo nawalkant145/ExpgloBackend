@@ -54,7 +54,7 @@ const userSchema = new mongoose.Schema(
       },
       validate: {
         validator: function (v) {
-          if (!v) return true;                      
+          if (!v) return true;
           return require("../auth/auth.validation").isValidPhone(v, this.country);
         },
         message: "Please enter a valid phone number for the selected country.",
@@ -63,7 +63,7 @@ const userSchema = new mongoose.Schema(
     country: { type: String, default: "" },
     bio: { type: String, default: "" },
 
-                                                                                                                         
+
     emailVerified: { type: Boolean, default: false },
     phoneVerified: { type: Boolean, default: false },
     identityVerified: { type: Boolean, default: false, index: true },
@@ -74,11 +74,11 @@ const userSchema = new mongoose.Schema(
       max: 5,
       index: true,
     },
-    isVerified: { type: Boolean, default: false },                              
-    verifiedBadge: { type: Boolean, default: false },                                           
+    isVerified: { type: Boolean, default: false },
+    verifiedBadge: { type: Boolean, default: false },
     verifiedAt: { type: Date },
 
-                                           
+
     isBusinessVerified: { type: Boolean, default: false, index: true },
     isOrganizationVerified: { type: Boolean, default: false, index: true },
     isInvestorProfileVerified: { type: Boolean, default: false, index: true },
@@ -89,7 +89,7 @@ const userSchema = new mongoose.Schema(
       index: true,
     },
 
-                                   
+
     kycStatus: {
       type: String,
       enum: ["none", "pending", "under_review", "approved", "rejected", "resubmitted", "info_requested", "digilocker_pending", "manual_review"],
@@ -115,17 +115,17 @@ const userSchema = new mongoose.Schema(
       index: true,
     },
 
-                    
+
     emailOtpHash: { type: String, select: false },
     emailOtpExpires: { type: Date, select: false },
     phoneOtpHash: { type: String, select: false },
     phoneOtpExpires: { type: Date, select: false },
 
-                     
+
     passwordResetTokenHash: { type: String, select: false },
     passwordResetExpires: { type: Date, select: false },
 
-                     
+
     companyName: { type: String, default: "" },
     industry: { type: String, default: "" },
     fundingStage: {
@@ -142,7 +142,7 @@ const userSchema = new mongoose.Schema(
     activePitchId: { type: mongoose.Schema.Types.ObjectId, ref: "Video" },
     openToConnect: { type: Boolean, default: true },
 
-                      
+
     investorType: {
       type: String,
       enum: ["", "individual", "angel", "vc", "family-office"],
@@ -158,7 +158,7 @@ const userSchema = new mongoose.Schema(
     portfolioCompanies: [{ type: String }],
     investmentThesis: { type: String, default: "" },
 
-                                        
+
     documents: {
       referenceId: { type: String, default: "" },
       panCard: { type: String, default: "" },
@@ -174,27 +174,27 @@ const userSchema = new mongoose.Schema(
       reviewedAt: { type: Date },
     },
 
-                 
+
     blockedUsers: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
 
-                    
+
     followers: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
     following: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
     followersCount: { type: Number, default: 0 },
     followingCount: { type: Number, default: 0 },
 
-                                                                     
+
     notificationPrefs: {
       type: Object,
       default: {},
     },
-                                       
+
     privacyPrefs: {
       type: Object,
       default: {},
     },
 
-                                
+
     meetingSchedulerUrl: { type: String, default: "" },
     teamMembers: [
       {
@@ -229,25 +229,25 @@ const userSchema = new mongoose.Schema(
     freeChatsUsedThisMonth: { type: Number, default: 0 },
     chatQuotaResetAt: { type: Date },
 
-           
+
     refreshToken: { type: String, select: false },
     fcmToken: { type: String, default: "" },
     loginAttempts: { type: Number, default: 0 },
     lockUntil: { type: Date },
 
-             
+
     lastSeen: { type: Date, default: Date.now },
     isOnline: { type: Boolean, default: false },
     isActive: { type: Boolean, default: true },
     isBanned: { type: Boolean, default: false },
     banReason: { type: String, default: "" },
 
-                                        
+
     lastLoginIp: { type: String, default: "" },
     lastLoginUserAgent: { type: String, default: "" },
     lastLoginAt: { type: Date },
 
-                                          
+
     suspendedUntil: { type: Date, default: null },
     suspensionReason: { type: String, default: "" },
   },
@@ -256,9 +256,9 @@ const userSchema = new mongoose.Schema(
 
 userSchema.pre("save", async function (next) {
   if (!this.isModified("password")) return next();
-                                                                              
-                                                                            
-                                                                                
+
+
+
   const BCRYPT_HASH_RE = /^\$2[ayb]\$\d{2}\$.{53}$/;
   if (BCRYPT_HASH_RE.test(this.password)) return next();
   this.password = await bcrypt.hash(this.password, 12);
@@ -266,7 +266,7 @@ userSchema.pre("save", async function (next) {
 });
 
 
-                                                                                                                    
+
 userSchema.virtual("isEmailVerified")
   .get(function () { return !!this.emailVerified; })
   .set(function (val) { this.emailVerified = !!val; });
@@ -296,7 +296,7 @@ userSchema.methods.toSafeJSON = function () {
   delete obj.passwordResetTokenHash;
   delete obj.passwordResetExpires;
 
-                                                                                 
+
   obj.emailVerified = !!(this.emailVerified);
   obj.phoneVerified = !!(this.phoneVerified);
   obj.identityVerified = !!(this.identityVerified);
@@ -312,7 +312,7 @@ userSchema.methods.toSafeJSON = function () {
   return obj;
 };
 
-                                                                           
+
 userSchema.methods.recomputeVerificationLevel = function () {
   let lvl = 1;
 
@@ -340,7 +340,7 @@ userSchema.methods.recomputeVerificationLevel = function () {
       this.isBusinessVerified = false;
     }
 
-    // A founder must have official verification (company or personal KYC approved)
+
     const isFounderVerified = isCompanyApproved || isKycApproved;
     this.isVerified = isFounderVerified;
     this.verifiedBadge = isFounderVerified;
@@ -394,12 +394,12 @@ userSchema.methods.calculateProfileCompleteness = function () {
   return this.profileCompleteness;
 };
 
-                                                                     
+
 userSchema.methods.isSuspended = function () {
   return !!(this.suspendedUntil && this.suspendedUntil > new Date());
 };
 
-                                                                    
+
 userSchema.methods.isProActive = function () {
   const activeStatus =
     this.subscription &&
@@ -425,7 +425,7 @@ userSchema.methods.getBadgeInfo = function () {
 
   let isVerified = false;
   if (this.role === "founder") {
-    // Founder must have approved company verification or approved personal KYC
+
     isVerified = Boolean(
       (this.isVerified || this.verifiedBadge) &&
       (isCompanyApproved || isKycApproved)

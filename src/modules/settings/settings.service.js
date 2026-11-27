@@ -1,9 +1,9 @@
 const Settings = require("./settings.model");
 
-                                                          
+
 let cached = null;
 let cachedAt = 0;
-const TTL = 30 * 1000;       
+const TTL = 30 * 1000;
 
 const ALLOWED_FIELDS = [
   "signupsEnabled",
@@ -19,7 +19,7 @@ const ALLOWED_FIELDS = [
   "customBannedWords",
 ];
 
-                                                                       
+
 const getSettings = async (force = false) => {
   if (!force && cached && Date.now() - cachedAt < TTL) return cached;
   let doc = await Settings.findOne({ key: "global" });
@@ -29,7 +29,7 @@ const getSettings = async (force = false) => {
   return cached;
 };
 
-                                                              
+
 const getCached = () => cached;
 
 const updateSettings = async (updates, adminId) => {

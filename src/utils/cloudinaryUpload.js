@@ -1,4 +1,4 @@
-// Backward compatibility wrapper mapping Cloudinary imports to AWS S3 storage
+
 const s3Upload = require("./s3Upload");
 
 module.exports = {

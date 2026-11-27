@@ -8,7 +8,7 @@ const { generateEventRegistrationEmailHtml } = require("./eventEmail.template");
 const { isValidEmail, isValidPhone, normalizePhone } = require("../auth/auth.validation");
 const ApiError = require("../../utils/ApiError");
 
-// Default Event Registration Passes (Used as fallback for legacy events)
+
 const DEFAULT_PASSES = [
   {
     _id: "pitch_performer",
@@ -60,9 +60,8 @@ const DEFAULT_PASSES = [
   },
 ];
 
-/**
- * Resolves event registration passes from DB or defaults, formatted with metadata
- */
+
+
 const resolveEventPasses = (event, participantType = "") => {
   const normRole = (participantType || "").toLowerCase().trim();
 
@@ -112,9 +111,8 @@ const resolveEventPasses = (event, participantType = "") => {
   });
 };
 
-/**
- * Finds matching pass for an event by pass ID or name
- */
+
+
 const findMatchingPass = (event, selectedPassKey) => {
   if (!selectedPassKey) return null;
   const key = selectedPassKey.toString().trim();
@@ -134,9 +132,8 @@ const findMatchingPass = (event, selectedPassKey) => {
   );
 };
 
-/**
- * Helper to sanitize registration passes array for event creation & update
- */
+
+
 const sanitizePasses = (passes) => {
   if (!Array.isArray(passes)) return [];
   return passes
@@ -158,9 +155,8 @@ const sanitizePasses = (passes) => {
     }));
 };
 
-/**
- * Returns available event registration passes (per event or global defaults)
- */
+
+
 const getPassConfig = async (eventId = "", participantType = "") => {
   let event = null;
   if (eventId && mongoose.Types.ObjectId.isValid(eventId)) {
@@ -169,9 +165,8 @@ const getPassConfig = async (eventId = "", participantType = "") => {
   return resolveEventPasses(event, participantType);
 };
 
-/**
- * Creates Razorpay order for Event Registration with backend-enforced price & idempotent registration handling
- */
+
+
 const createRegistrationOrder = async (eventId, data, user = null) => {
   if (!eventId || !mongoose.Types.ObjectId.isValid(eventId)) {
     throw new ApiError(400, "Invalid event ID format");
@@ -195,7 +190,7 @@ const createRegistrationOrder = async (eventId, data, user = null) => {
     throw new ApiError(400, "Registration for this event is full");
   }
 
-  // Validate personal information
+
   const fullName = (data.fullName || user?.name || "").trim();
   if (!fullName) {
     throw new ApiError(400, "Full Name is required");
@@ -215,13 +210,13 @@ const createRegistrationOrder = async (eventId, data, user = null) => {
     throw new ApiError(400, "Please enter a valid Indian phone number");
   }
 
-  // Validate Participant Type
+
   const participantType = (data.participantType || data.registrationType || user?.role || "").toLowerCase().trim();
   if (!["founder", "investor"].includes(participantType)) {
     throw new ApiError(400, "Participant Type must be either Founder or Investor");
   }
 
-  // Validate Selected Pass
+
   const selectedPassKey = (data.selectedPass || data.passId || "").toString().trim();
   const passInfo = findMatchingPass(event, selectedPassKey);
   if (!passInfo) {
@@ -231,10 +226,10 @@ const createRegistrationOrder = async (eventId, data, user = null) => {
     );
   }
 
-  // Validate and parse quantity (supports multiple tickets for the same event)
+
   const quantity = Math.max(1, Math.min(20, parseInt(data.quantity, 10) || 1));
 
-  // Check event capacity against requested quantity
+
   if (event.capacity > 0 && (event.registeredCount + quantity) > event.capacity) {
     const remaining = Math.max(0, event.capacity - (event.registeredCount || 0));
     throw new ApiError(
@@ -245,12 +240,12 @@ const createRegistrationOrder = async (eventId, data, user = null) => {
     );
   }
 
-  // Backend calculates total payable amount (unit price * quantity)
+
   const unitPrice = passInfo.price;
   const payableAmount = unitPrice * quantity;
   const amountInSubunits = passInfo.amountInSubunits * quantity;
 
-  // Resolve effective user ID: use logged-in user if available, or auto-link if email matches an existing registered user
+
   let effectiveUserId = user?._id || null;
   if (!effectiveUserId && rawEmail) {
     try {
@@ -261,7 +256,7 @@ const createRegistrationOrder = async (eventId, data, user = null) => {
     } catch (_) {}
   }
 
-  // Build query to check for uncompleted/pending registration to reuse
+
   const queryConditions = [];
   if (effectiveUserId) {
     queryConditions.push({ eventId, userId: effectiveUserId });
@@ -270,13 +265,13 @@ const createRegistrationOrder = async (eventId, data, user = null) => {
     queryConditions.push({ eventId, email: rawEmail });
   }
 
-  // Look ONLY for pending registration to reuse; paid registrations are never blocked or overwritten
+
   let pendingReg = await EventRegistration.findOne({
     $or: queryConditions,
     paymentStatus: "pending",
   }).sort({ createdAt: -1 });
 
-  // SCENARIO FREE PASS: payableAmount is 0 (Free Registration)
+
   if (payableAmount === 0) {
     const freeReceipt = `evt_free_${eventId.toString().slice(-6)}_${Date.now().toString(36)}`;
     const freeOrderId = `free_ord_${eventId.toString().slice(-6)}_${Date.now().toString(36)}`;
@@ -320,7 +315,7 @@ const createRegistrationOrder = async (eventId, data, user = null) => {
       });
     }
 
-    // Update event registered count taking quantities into account
+
     const paidRegs = await EventRegistration.find({
       eventId,
       paymentStatus: "paid",
@@ -328,7 +323,7 @@ const createRegistrationOrder = async (eventId, data, user = null) => {
     event.registeredCount = paidRegs.reduce((sum, r) => sum + (r.quantity || 1), 0);
     await event.save();
 
-    // Dispatch confirmation email for free pass
+
     try {
       const emailHtml = generateEventRegistrationEmailHtml({
         registrationId: freeReg._id.toString(),
@@ -392,7 +387,7 @@ const createRegistrationOrder = async (eventId, data, user = null) => {
 
   const fifteenMinsAgo = new Date(Date.now() - 15 * 60 * 1000);
 
-  // SCENARIO B: Re-use existing pending registration if recent and matching
+
   if (pendingReg) {
     const previousPassKey = (pendingReg.selectedPass || "").toLowerCase().trim();
     const previousAmount = pendingReg.amount;
@@ -410,7 +405,7 @@ const createRegistrationOrder = async (eventId, data, user = null) => {
     pendingReg.amount = payableAmount;
     if (effectiveUserId) pendingReg.userId = effectiveUserId;
 
-    // Always create a fresh Cashfree order session for pending registration
+
     const receipt = `evt_${eventId.toString().slice(-6)}_${Date.now().toString(36)}`;
     const cfOrder = await cashfreeService.createOrder({
       orderId: receipt,
@@ -468,7 +463,7 @@ const createRegistrationOrder = async (eventId, data, user = null) => {
     };
   }
 
-  // SCENARIO C: New Registration record
+
   const receipt = `evt_${eventId.toString().slice(-6)}_${Date.now().toString(36)}`;
   const cfOrder = await cashfreeService.createOrder({
     orderId: receipt,
@@ -536,11 +531,10 @@ const createRegistrationOrder = async (eventId, data, user = null) => {
   };
 };
 
-/**
- * Securely verifies Cashfree payment status, fulfills registration idempotently, updates event count & sends receipt email
- */
+
+
 const verifyAndFulfillRegistration = async (payload = {}) => {
-  // Normalize field names from request body
+
   const orderId =
     payload.orderId || payload.order_id || payload.razorpay_order_id || payload.razorpayOrderId;
   const paymentId =
@@ -552,7 +546,7 @@ const verifyAndFulfillRegistration = async (payload = {}) => {
     throw new ApiError(400, "Missing required orderId for Cashfree payment verification");
   }
 
-  // Find registration by orderId or registrationId
+
   const queryConditions = [];
   if (registrationId && mongoose.Types.ObjectId.isValid(registrationId)) {
     queryConditions.push({ _id: registrationId });
@@ -576,7 +570,7 @@ const verifyAndFulfillRegistration = async (payload = {}) => {
 
   const qty = registration.quantity || 1;
 
-  // Idempotency check: if registration is already paid & confirmed, return existing confirmation
+
   if (registration.paymentStatus === "paid" && registration.registrationStatus === "confirmed") {
     return {
       success: true,
@@ -610,7 +604,7 @@ const verifyAndFulfillRegistration = async (payload = {}) => {
     };
   }
 
-  // Verify payment status with Cashfree PG
+
   const cfVerify = await cashfreeService.verifyPayment(orderId);
   if (!cfVerify || !cfVerify.isPaid) {
     registration.paymentStatus = "failed";
@@ -623,7 +617,7 @@ const verifyAndFulfillRegistration = async (payload = {}) => {
 
   const effectivePaymentId = paymentId || cfVerify.paymentId || `cf_evt_${Date.now()}`;
 
-  // Update registration record to paid & confirmed
+
   registration.paymentId = effectivePaymentId;
   registration.cfPaymentId = effectivePaymentId;
   registration.paymentStatus = "paid";
@@ -631,7 +625,7 @@ const verifyAndFulfillRegistration = async (payload = {}) => {
   registration.paidAt = new Date();
   await registration.save();
 
-  // Update event registered count accurately by summing quantities
+
   const paidRegs = await EventRegistration.find({
     eventId: registration.eventId,
     paymentStatus: "paid",
@@ -639,7 +633,7 @@ const verifyAndFulfillRegistration = async (payload = {}) => {
   event.registeredCount = paidRegs.reduce((sum, r) => sum + (r.quantity || 1), 0);
   await event.save();
 
-  // Dispatch confirmation email
+
   try {
     const emailHtml = generateEventRegistrationEmailHtml({
       registrationId: registration._id.toString(),
@@ -699,9 +693,8 @@ const verifyAndFulfillRegistration = async (payload = {}) => {
   };
 };
 
-/**
- * Fetches confirmed registration details by registration ID
- */
+
+
 const getRegistrationById = async (registrationId) => {
   if (!registrationId || !mongoose.Types.ObjectId.isValid(registrationId)) {
     throw new ApiError(400, "Invalid registration ID format");
@@ -744,7 +737,7 @@ const getRegistrationById = async (registrationId) => {
   };
 };
 
-// Existing Event Service functions preserved
+
 const getUpcomingEvents = async (userId, { limit = 10 } = {}) => {
   limit = Math.min(Number(limit) || 10, 50);
   const cutoffDate = new Date();

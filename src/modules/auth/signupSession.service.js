@@ -1,4 +1,4 @@
-                                                                                                                                                                                                                                                                                                                                                                                                                       
+
 
 const crypto = require("crypto");
 const bcrypt = (() => {
@@ -16,7 +16,7 @@ const {
 } = require("../../utils/generateToken");
 const { normalizePhone } = require("../auth/auth.validation");
 
-const SESSION_TTL_SECONDS = 30 * 60;              
+const SESSION_TTL_SECONDS = 30 * 60;
 
 const getRedis = () => {
   const { getClient } = require("../../config/redis");
@@ -26,7 +26,7 @@ const getRedis = () => {
 const hashRefresh = (token) =>
   crypto.createHash("sha256").update(token).digest("hex");
 
-                                                                                
+
 
 const createSession = async ({
   name,
@@ -36,13 +36,13 @@ const createSession = async ({
   role,
   phone,
   country,
-                   
+
   companyName,
   industry,
   fundingStage,
   website,
   linkedIn,
-                    
+
   investorType,
   investmentRange,
   preferredIndustries,
@@ -52,7 +52,7 @@ const createSession = async ({
   email = (email || "").toLowerCase().trim();
   username = (username || "").toLowerCase().trim();
 
-                                        
+
   try {
     const settingsService = require("../settings/settings.service");
     const settings = await settingsService.getSettings();
@@ -63,7 +63,7 @@ const createSession = async ({
     if (e.statusCode === 403) throw e;
   }
 
-                                                         
+
   if (await User.findOne({ email })) {
     throw new ApiError(409, "Email already registered", {
       field: "email",
@@ -89,7 +89,7 @@ const createSession = async ({
     }
   }
 
-                                                                        
+
   const passwordHash = await bcrypt.hash(password, 12);
 
   const signupSessionId = crypto.randomBytes(32).toString("hex");
@@ -104,18 +104,18 @@ const createSession = async ({
       name,
       username,
       email,
-      passwordHash,                                
+      passwordHash,
       phone: normalizedPhone || "",
       country: country || "",
     },
     profileData: {
-                
+
       companyName: companyName || "",
       industry: industry || "",
       fundingStage: fundingStage || "",
       website: website || "",
       linkedIn: linkedIn || "",
-                 
+
       investorType: investorType || "",
       investmentRange: investmentRange || null,
       preferredIndustries: preferredIndustries || [],
@@ -135,7 +135,7 @@ const createSession = async ({
   return { signupSessionId, expiresAt };
 };
 
-                                                                                 
+
 
 const getSession = async (signupSessionId) => {
   if (!signupSessionId) throw new ApiError(400, "signupSessionId is required");
@@ -151,9 +151,9 @@ const getSession = async (signupSessionId) => {
   return JSON.parse(raw);
 };
 
-                                                                                 
-                                                                                   
-                                                                         
+
+
+
 
 const finalizeAccountCreation = async (signupSessionId, { kycDetails } = {}) => {
   const session = await getSession(signupSessionId);
@@ -168,7 +168,7 @@ const finalizeAccountCreation = async (signupSessionId, { kycDetails } = {}) => 
     country,
   } = accountData;
 
-                                                                             
+
   if (await User.findOne({ email })) {
     throw new ApiError(409, "Email already registered during finalization");
   }
@@ -179,13 +179,13 @@ const finalizeAccountCreation = async (signupSessionId, { kycDetails } = {}) => 
     throw new ApiError(409, "Phone already registered during finalization");
   }
 
-                                                                     
-                                                         
+
+
   const userData = {
     name,
     username,
     email,
-    password: passwordHash,                                                             
+    password: passwordHash,
     role,
     emailVerified: false,
     phoneVerified: false,
@@ -199,14 +199,14 @@ const finalizeAccountCreation = async (signupSessionId, { kycDetails } = {}) => 
   if (phone) userData.phone = phone;
   if (country) userData.country = country;
 
-                           
+
   if (profileData.companyName) userData.companyName = profileData.companyName;
   if (profileData.industry) userData.industry = profileData.industry;
   if (profileData.fundingStage) userData.fundingStage = profileData.fundingStage;
   if (profileData.website) userData.website = profileData.website;
   if (profileData.linkedIn) userData.linkedIn = profileData.linkedIn;
 
-                            
+
   if (profileData.investorType) userData.investorType = profileData.investorType;
   if (profileData.investmentRange) userData.investmentRange = profileData.investmentRange;
   if (profileData.preferredIndustries?.length)
@@ -215,10 +215,10 @@ const finalizeAccountCreation = async (signupSessionId, { kycDetails } = {}) => 
     userData.preferredStages = profileData.preferredStages;
   if (profileData.investmentThesis) userData.investmentThesis = profileData.investmentThesis;
 
-                          
+
   const user = await User.create(userData);
 
-                     
+
   const tokenPayload = { _id: user._id.toString(), role: user.role };
   const accessToken = generateAccessToken(tokenPayload);
   const refreshToken = generateRefreshToken(tokenPayload);
@@ -227,20 +227,20 @@ const finalizeAccountCreation = async (signupSessionId, { kycDetails } = {}) => 
   user.isOnline = true;
   await user.save({ validateBeforeSave: false });
 
-                                                           
+
   const redis = getRedis();
   await redis.del(`signupSession:${signupSessionId}`);
 
   return { user: user.toSafeJSON(), accessToken, refreshToken };
 };
 
-                                                                               
-                                                                                                       
-         
-                                                                                                          
-                                                 
-                                     
-                                                                    
+
+
+
+
+
+
+
 
 const skipAndCreateAccount = async (signupSessionId) => {
   const session = await getSession(signupSessionId);
@@ -248,7 +248,7 @@ const skipAndCreateAccount = async (signupSessionId) => {
   const { accountData, profileData, role } = session;
   const { name, username, email, passwordHash, phone, country } = accountData;
 
-                           
+
   if (await User.findOne({ email })) {
     throw new ApiError(409, "Email already registered");
   }
@@ -259,7 +259,7 @@ const skipAndCreateAccount = async (signupSessionId) => {
     throw new ApiError(409, "Phone already registered");
   }
 
-                                                              
+
   const userData = {
     name,
     username,
@@ -268,7 +268,7 @@ const skipAndCreateAccount = async (signupSessionId) => {
     role,
     emailVerified: false,
     phoneVerified: false,
-    identityVerified: false,                    
+    identityVerified: false,
     verificationLevel: 0,
     kycStatus: "none",
     verifiedBadge: false,
@@ -308,7 +308,7 @@ const skipAndCreateAccount = async (signupSessionId) => {
   return { user: user.toSafeJSON(), accessToken, refreshToken };
 };
 
-                                                                                 
+
 
 const deleteSession = async (signupSessionId) => {
   if (!signupSessionId) return;

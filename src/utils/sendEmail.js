@@ -30,7 +30,7 @@ const getTransporter = () => {
 const sendEmail = async ({ to, subject, html, text }) => {
   const gUser = process.env.GMAIL_USER || "expglobusiness@gmail.com";
 
-                                                        
+
   const resend = getResend();
   if (resend) {
     try {
@@ -49,7 +49,7 @@ const sendEmail = async ({ to, subject, html, text }) => {
     }
   }
 
-                            
+
   const transport = getTransporter();
   if (!transport) {
     console.log("📧 [DEV] Email skipped — no GMAIL credentials set in .env");
@@ -105,7 +105,7 @@ const otpEmailHtml = (otp) => `
       </div>
       <p style="font-size:15px;line-height:24px;color:#374151;margin-bottom:20px">Hello,</p>
       <p style="font-size:15px;line-height:24px;color:#374151;margin-bottom:24px">Please use the following 6-digit verification code to complete your request. This code will expire in <strong>10 minutes</strong>.</p>
-      
+
       <div style="background-color:#f3f4f6;border-radius:8px;padding:20px;text-align:center;margin-bottom:24px">
         <span style="font-family:monospace;font-size:36px;font-weight:800;letter-spacing:10px;color:#0F4A2E;display:inline-block">${otp}</span>
       </div>
@@ -133,15 +133,15 @@ const resetPasswordEmailHtml = (url) => `
       </div>
       <p style="font-size:15px;line-height:24px;color:#33443D;margin-bottom:16px">Hello,</p>
       <p style="font-size:15px;line-height:24px;color:#33443D;margin-bottom:24px">We received a request to reset your password for your EXPGLO FUND account. Click the button below to create a new password:</p>
-      
+
       <div style="text-align:center;margin:32px 0">
         <a href="${url}" style="background-color:#0B4A33;color:#ffffff;font-size:15px;font-weight:700;text-decoration:none;padding:14px 32px;border-radius:9999px;display:inline-block;box-shadow:0 4px 12px rgba(11,74,51,0.2)">Reset Password</a>
       </div>
 
       <p style="font-size:13px;line-height:20px;color:#5C7267;margin-bottom:16px">This link is valid for <strong>30 minutes</strong>. If you did not request a password reset, no further action is required and your password will remain unchanged.</p>
-      
+
       <p style="font-size:12px;line-height:18px;color:#8A9A92;margin-bottom:24px;word-break:break-all">If the button above doesn't work, copy and paste this link into your browser:<br/><a href="${url}" style="color:#0B4A33">${url}</a></p>
-      
+
       <hr style="border:none;border-top:1px solid #E2F1EC;margin:24px 0" />
       <p style="font-size:12px;color:#8A9A92;text-align:center;margin:0">© EXPGLO FUND. All rights reserved.</p>
     </div>

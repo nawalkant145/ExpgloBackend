@@ -4,13 +4,13 @@ const DealRoom = require("../modules/dealRoom/dealRoom.model");
 const dealRoomService = require("../modules/dealRoom/dealRoom.service");
 const Notification = require("../modules/notification/notification.model");
 
-                           
+
 Notification.create = async (doc) => ({ _id: new mongoose.Types.ObjectId(), ...doc });
 
 async function runTests() {
   console.log("🚀 Starting Deal Room Permission Matrix Tests...\n");
 
-                                
+
   const founderAId = new mongoose.Types.ObjectId();
   const founderBId = new mongoose.Types.ObjectId();
   const investorId = new mongoose.Types.ObjectId();
@@ -23,7 +23,7 @@ async function runTests() {
     [unauthorizedUserId]: { _id: unauthorizedUserId, role: "founder", name: "Unauthorized User" },
   };
 
-                       
+
   User.findById = (id) => {
     const u = mockUsers[id.toString()] || null;
     return {
@@ -32,9 +32,9 @@ async function runTests() {
     };
   };
 
-                                                      
+
   const db = [];
-  
+
   DealRoom.findOne = async (query) => {
     return db.find((item) => {
       let matchesQuery = true;
@@ -94,7 +94,7 @@ async function runTests() {
     }
   }
 
-                                                        
+
   try {
     const room1 = await dealRoomService.createDealRoom(mockUsers[investorId], {
       founderId: founderAId,
@@ -105,10 +105,10 @@ async function runTests() {
     assert(false, `TEST 1 Failed: ${e.message}`);
   }
 
-             
+
   db.length = 0;
 
-                                                             
+
   let room2;
   try {
     room2 = await dealRoomService.createDealRoom(mockUsers[founderAId], {
@@ -122,7 +122,7 @@ async function runTests() {
     assert(false, `TEST 2 Failed: ${e.message}`);
   }
 
-                                             
+
   try {
     const accepted = await dealRoomService.acceptDealRoomRequest(room2._id, mockUsers[investorId]);
     assert(accepted.status === "active", "TEST 3: Target Investor accepts request -> status becomes ACTIVE");
@@ -130,10 +130,10 @@ async function runTests() {
     assert(false, `TEST 3 Failed: ${e.message}`);
   }
 
-             
+
   db.length = 0;
 
-                                              
+
   try {
     const room4 = await dealRoomService.createDealRoom(mockUsers[founderAId], {
       founderId: founderAId,
@@ -145,10 +145,10 @@ async function runTests() {
     assert(false, `TEST 4 Failed: ${e.message}`);
   }
 
-             
+
   db.length = 0;
 
-                                                       
+
   try {
     const room5 = await dealRoomService.createDealRoom(mockUsers[founderAId], {
       founderId: founderAId,
@@ -160,22 +160,22 @@ async function runTests() {
     assert(false, `TEST 5 Failed: ${e.message}`);
   }
 
-             
+
   db.length = 0;
 
-                                                                            
+
   try {
     const room6 = await dealRoomService.createDealRoom(mockUsers[founderAId], {
       founderId: founderAId,
       investorId: investorId,
-      status: "active",                              
+      status: "active",
     });
     assert(room6.status === "pending_acceptance", "TEST 6: Client-supplied status='active' is IGNORED by backend");
   } catch (e) {
     assert(false, `TEST 6 Failed: ${e.message}`);
   }
 
-                                                                        
+
   try {
     const reqRoom = await DealRoom.findOne({ status: "pending_acceptance" });
     await dealRoomService.acceptDealRoomRequest(reqRoom._id, mockUsers[founderAId]);
@@ -184,7 +184,7 @@ async function runTests() {
     assert(e.statusCode === 403, `TEST 7: Requesting founder acceptance blocked with 403 Forbidden ("${e.message}")`);
   }
 
-                                                               
+
   try {
     const reqRoom = await DealRoom.findOne({ status: "pending_acceptance" });
     await dealRoomService.declineDealRoomRequest(reqRoom._id, mockUsers[unauthorizedUserId]);
@@ -193,7 +193,7 @@ async function runTests() {
     assert(e.statusCode === 403, `TEST 8: Unauthorized decline blocked with 403 Forbidden ("${e.message}")`);
   }
 
-                                               
+
   db.length = 0;
   try {
     await dealRoomService.createDealRoom(mockUsers[investorId], {
@@ -211,7 +211,7 @@ async function runTests() {
     assert(false, `TEST 9 Failed: ${e.message}`);
   }
 
-                                               
+
   db.length = 0;
   try {
     await dealRoomService.createDealRoom(mockUsers[founderAId], {

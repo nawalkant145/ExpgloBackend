@@ -49,7 +49,7 @@ const generateHlsAndThumbnail = async (filePath, outputDir) => {
   const hlsPlaylistPath = path.join(outputDir, "master.m3u8");
   const thumbnailPath = path.join(outputDir, "thumb.jpg");
 
-  // 1. Generate HLS (.m3u8 + .ts segments)
+
   await new Promise((resolve, reject) => {
     ffmpeg(filePath)
       .outputOptions([
@@ -67,7 +67,7 @@ const generateHlsAndThumbnail = async (filePath, outputDir) => {
       .run();
   });
 
-  // 2. Generate frame thumbnail at 1s timestamp
+
   await new Promise((resolve, reject) => {
     ffmpeg(filePath)
       .screenshots({
@@ -190,7 +190,7 @@ const uploadVideoToS3 = async (filePath, folder = "videos/pitches", options = {}
   const tmpHlsDir = path.join(process.cwd(), "tmp", "uploads", `hls-${videoId}`);
 
   try {
-    // 1. Upload main video file
+
     const mainVideoResult = await uploadToS3(filePath, videoKey, false, {
       contentType: `video/${ext.replace(".", "")}`,
     });
@@ -200,11 +200,11 @@ const uploadVideoToS3 = async (filePath, folder = "videos/pitches", options = {}
     let thumbnailUrl = mainVideoResult.url;
     let thumbKey = mainVideoResult.key;
 
-    // 2. Generate and upload HLS + Thumbnail if possible
+
     try {
       const { hlsPlaylistPath, thumbnailPath } = await generateHlsAndThumbnail(filePath, tmpHlsDir);
 
-      // Upload HLS directory files
+
       const hlsFiles = fs.readdirSync(tmpHlsDir);
       for (const hFile of hlsFiles) {
         const localHPath = path.join(tmpHlsDir, hFile);
@@ -221,7 +221,7 @@ const uploadVideoToS3 = async (filePath, folder = "videos/pitches", options = {}
         }
       }
 
-      // Upload Thumbnail
+
       if (fs.existsSync(thumbnailPath)) {
         const thumbRes = await uploadToS3(thumbnailPath, thumbnailKey, false, {
           contentType: "image/jpeg",
@@ -280,7 +280,7 @@ const uploadDocumentToS3 = async (filePath, folder = "documents", isPrivate = fa
   }
 };
 
-// Legacy Cloudinary API compatibility functions mapped to AWS S3
+
 const uploadToCloudinary = async (filePath, options = {}) => {
   const isDoc = options.resource_type === "auto" || options.folder === "documents" || options.folder === "pitch-decks";
   if (isDoc) {
@@ -317,7 +317,7 @@ module.exports = {
   getPresignedUrl,
   cleanupTempFile,
 
-  // Legacy compatibility exports
+
   uploadToCloudinary,
   uploadVideoToCloudinary,
   uploadImageToCloudinary,

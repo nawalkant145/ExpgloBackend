@@ -1,7 +1,7 @@
 const ApiError = require("../utils/ApiError");
 
-                                                                          
-                                                  
+
+
 const authorize = (...allowedRoles) => {
   return (req, res, next) => {
     if (!req.user) {
@@ -19,7 +19,7 @@ const authorize = (...allowedRoles) => {
   };
 };
 
-                                                              
+
 const requireVerificationLevel = (minLevel) => {
   return (req, res, next) => {
     if (!req.user) {

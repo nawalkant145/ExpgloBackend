@@ -22,7 +22,7 @@ const issueTokens = async (user, { save = true } = {}) => {
   const payload = { _id: user._id.toString(), role: user.role };
   const accessToken = generateAccessToken(payload);
   const refreshToken = generateRefreshToken(payload);
-  user.refreshToken = hashRefresh(refreshToken);                       
+  user.refreshToken = hashRefresh(refreshToken);
   if (save) {
     await user.save({ validateBeforeSave: false });
   }
@@ -47,15 +47,15 @@ const registerUser = async ({
   preferredIndustries,
   preferredStages,
   investmentThesis,
-                                                                        
-                                                                             
-                                                                    
+
+
+
   emailVerified = false,
 }) => {
   email = email.toLowerCase().trim();
   username = (username || "").toLowerCase().trim();
 
-                                                      
+
   try {
     const settingsService = require("../settings/settings.service");
     const settings = await settingsService.getSettings();
@@ -66,7 +66,7 @@ const registerUser = async ({
     if (e.statusCode === 403) throw e;
   }
 
-                                                                
+
   if (await User.findOne({ email })) {
     throw new ApiError(409, "Email already registered", {
       field: "email",
@@ -123,7 +123,7 @@ const registerUser = async ({
   return { user: user.toSafeJSON(), ...tokens };
 };
 
-                                                             
+
 const checkAvailability = async ({ username, email, phone, country }) => {
   const { isValidEmail, isValidPhone, normalizePhone } = require("./auth.validation");
   const result = {};
@@ -225,7 +225,7 @@ const loginUser = async ({ identifier, email, password, role, clientInfo }) => {
   }
 
   const tSaveStart = performance.now();
-                                                                           
+
   user.loginAttempts = 0;
   user.lockUntil = undefined;
   user.lastSeen = new Date();
@@ -268,13 +268,13 @@ const refreshAccessToken = async (refreshToken) => {
   return { user: user.toSafeJSON(), ...tokens };
 };
 
-                                                  
 
-                                                                                  
+
+
 const sendPreRegisterOtp = async (email) => {
   if (!email) throw new ApiError(400, "Email required");
-                                                                     
-                                                                       
+
+
   email = email.toLowerCase().trim();
   const existing = await User.findOne({ email });
   if (existing) throw new ApiError(409, "Email already registered");
@@ -283,14 +283,14 @@ const sendPreRegisterOtp = async (email) => {
   const hash = await hashOtp(otp);
   const expires = new Date(Date.now() + OTP_EXPIRY_MS);
 
-                                                                        
+
   const { getClient } = require("../../config/redis");
   const redis = getClient();
   await redis.set(
     `preregister:${email}`,
     JSON.stringify({ otpHash: hash, expires: expires.toISOString() }),
     "EX",
-    600,              
+    600,
   );
 
   if (process.env.NODE_ENV !== "production") {
@@ -313,10 +313,10 @@ const sendPreRegisterOtp = async (email) => {
   };
 };
 
-                                                    
+
 const verifyPreRegisterOtp = async (email, otp) => {
   if (!email || !otp) throw new ApiError(400, "Email and OTP required");
-                                                                             
+
   email = email.toLowerCase().trim();
 
   const { getClient } = require("../../config/redis");
@@ -333,8 +333,8 @@ const verifyPreRegisterOtp = async (email, otp) => {
   const ok = await compareOtp(otp, otpHash);
   if (!ok) throw new ApiError(400, "Invalid OTP");
 
-                                                                
-  await redis.set(`preregister:verified:${email}`, "1", "EX", 1800);                             
+
+  await redis.set(`preregister:verified:${email}`, "1", "EX", 1800);
   await redis.del(`preregister:${email}`);
 
   return { verified: true };
@@ -354,7 +354,7 @@ const sendEmailOtp = async (userId) => {
   user.emailOtpExpires = new Date(Date.now() + OTP_EXPIRY_MS);
   await user.save({ validateBeforeSave: false });
 
-                                                                      
+
   if (process.env.NODE_ENV !== "production") {
     console.log(`\n📧 EMAIL OTP for ${user.email}: ${otp}\n`);
   }
@@ -384,8 +384,8 @@ const verifyEmailOtp = async (userId, otp) => {
   if (!user.emailOtpHash || !user.emailOtpExpires) {
     throw new ApiError(400, "No OTP requested");
   }
-                                                                              
-                                                                                    
+
+
   if (user.emailOtpExpires < new Date()) {
     user.emailOtpHash = undefined;
     user.emailOtpExpires = undefined;
@@ -403,12 +403,12 @@ const verifyEmailOtp = async (userId, otp) => {
   return user.toSafeJSON();
 };
 
-                                                  
+
 const sendPhoneOtp = async (userId, phone) => {
   if (!phone) throw new ApiError(400, "Phone number required");
-                                                                            
-                                                                           
-                                    
+
+
+
   phone = phone.replace(/[\s\-()]/g, "");
   const user = await User.findById(userId).select(
     "+phoneOtpHash +phoneOtpExpires",
@@ -456,8 +456,8 @@ const verifyPhoneOtp = async (userId, otp) => {
   if (!user.phoneOtpHash || !user.phoneOtpExpires) {
     throw new ApiError(400, "No OTP requested");
   }
-                                                                              
-                                                                                    
+
+
   if (user.phoneOtpExpires < new Date()) {
     user.phoneOtpHash = undefined;
     user.phoneOtpExpires = undefined;
@@ -475,11 +475,11 @@ const verifyPhoneOtp = async (userId, otp) => {
   return user.toSafeJSON();
 };
 
-                                                  
+
 const forgotPassword = async (email) => {
-                                                                            
-                                                                     
-                                                                   
+
+
+
   email = (email || "").toLowerCase().trim();
   const user = await User.findOne({ email });
 
@@ -524,8 +524,8 @@ const resetPassword = async ({ email, token, newPassword }) => {
   if (newPassword.length < 8) {
     throw new ApiError(400, "Password must be at least 8 characters");
   }
-                                                                            
-                                                                            
+
+
   email = (email || "").toLowerCase().trim();
 
   const tokenHash = crypto.createHash("sha256").update(token).digest("hex");

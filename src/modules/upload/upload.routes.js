@@ -5,7 +5,7 @@ const { authenticate } = require("../../middlewares/auth.middleware");
 
 router.use(authenticate);
 
-                                                                        
+
 router.post("/presigned-url", uploadController.getUploadPresignedUrl);
 
 module.exports = router;

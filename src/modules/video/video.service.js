@@ -21,7 +21,7 @@ const MAX_DURATION = 120;
 const MAX_TOTAL_PITCHES = 3;
 const PITCH_EXPIRY_DAYS = 30;
 
-const FEED_TTL = 5 * 60;         
+const FEED_TTL = 5 * 60;
 const FEED_PAGE_SIZE = 5;
 
 const uploadPitch = async (founderId, file, body = {}) => {
@@ -126,7 +126,7 @@ const uploadPitch = async (founderId, file, body = {}) => {
   founder.activePitchId = video._id;
   await founder.save({ validateBeforeSave: false });
 
-                                                                       
+
   try {
     const moderation = require("../moderation/moderation.service");
     moderation
@@ -140,7 +140,7 @@ const uploadPitch = async (founderId, file, body = {}) => {
       .catch(() => {});
   } catch {}
 
-                          
+
   await invalidateFeedCache();
   return video;
 };
@@ -155,7 +155,7 @@ const invalidateFeedCache = async () => {
   }
 };
 
-                                                       
+
 const invalidateUserFeedCache = async (userId) => {
   try {
     const redis = getClient();
@@ -173,10 +173,10 @@ const buildFeedQuery = async (userId) => {
   const blocked = user.blockedUsers || [];
   const inactiveUsers = await User.find({ isActive: false }).distinct("_id");
   const excludeFounders = [...blocked, ...inactiveUsers];
-                                                            
+
   const seen = await Video.find({ notInterested: userId }).distinct("_id");
 
-                                                                        
+
   const $and = [
     { status: "active" },
     {
@@ -190,18 +190,18 @@ const buildFeedQuery = async (userId) => {
     { founderId: { $nin: excludeFounders } },
   ];
 
-                                                                           
+
   if (user.role === "founder") {
     $and.push({ visibility: { $ne: "investors-only" } });
   }
 
-                                                               
-                                                                         
-                                                                            
-                                                                               
-                                                                              
-                                                                              
-                                             
+
+
+
+
+
+
+
   return { $and, preferredIndustries: user.preferredIndustries || [] };
 };
 
@@ -221,33 +221,33 @@ const getFeed = async (investorId, { cursor, limit = FEED_PAGE_SIZE } = {}) => {
     }
   } catch {}
 
-                                                                             
+
   const { preferredIndustries = [], ...baseQuery } = await buildFeedQuery(investorId);
 
-                                                                      
-                                                                    
-                                                                      
-                                                                           
-                                                                          
-                                                                           
-                                                                     
-    
-                                                         
-                                   
-                                                                      
-                                                                            
-                                                          
-                                                                        
-    
-                                        
-                                                                         
-                                                                            
-                                                                      
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
   const now = new Date();
 
-                                                                         
-                                                                        
+
+
   if (!cursor) {
     const { expireStale } = require("../boost/boost.service");
     expireStale().catch(() => {});
@@ -256,8 +256,8 @@ const getFeed = async (investorId, { cursor, limit = FEED_PAGE_SIZE } = {}) => {
   let boostedSection = [];
   let boostedVideoIds = new Set();
 
-                                                                
-                                                                               
+
+
   if (!cursor) {
     try {
       const { getActiveBoostedForFeed, recordShownTo } = require("../boost/boost.service");
@@ -266,20 +266,20 @@ const getFeed = async (investorId, { cursor, limit = FEED_PAGE_SIZE } = {}) => {
       if (activeBoosted.length > 0) {
         const boostedVidIds = activeBoosted.map((b) => b.videoId);
 
-                                                                           
-                                                                            
-                                                                           
-                             
-          
-                                                                            
-                                                                  
+
+
+
+
+
+
+
         const boostedQuery = {
           $and: [
             ...(baseQuery.$and || []),
             { _id: { $in: boostedVidIds } },
-                                                   
-                                                                          
-                                                         
+
+
+
             { isBoosted: true },
             { boostedUntil: { $gt: now } },
           ],
@@ -334,8 +334,8 @@ const getFeed = async (investorId, { cursor, limit = FEED_PAGE_SIZE } = {}) => {
           boostedSection = boostedVideos;
           boostedVideoIds = new Set(boostedVideos.map((v) => v._id.toString()));
 
-                                                                             
-                                                                
+
+
           const vidToBoost = {};
           activeBoosted.forEach((b) => {
             vidToBoost[b.videoId.toString()] = b.boostId;
@@ -349,20 +349,20 @@ const getFeed = async (investorId, { cursor, limit = FEED_PAGE_SIZE } = {}) => {
         }
       }
     } catch (e) {
-                                                       
+
       console.warn("⚠️  Boost section build failed:", e.message);
     }
   }
 
-                                                                      
-                                                                     
-                                                                      
-                                                                       
+
+
+
+
   if (cursor) {
     let cursorCreatedAt = null;
     let cursorId = cursor;
 
-                                                      
+
     if (cursor.includes("_")) {
       const sepIdx = cursor.indexOf("_");
       cursorCreatedAt = new Date(cursor.slice(0, sepIdx));
@@ -384,7 +384,7 @@ const getFeed = async (investorId, { cursor, limit = FEED_PAGE_SIZE } = {}) => {
     }
   }
 
-                                                                                
+
   if (boostedVideoIds.size > 0) {
     const mongoose = require("mongoose");
     const excludeIds = [...boostedVideoIds].map((id) => new mongoose.Types.ObjectId(id));
@@ -394,12 +394,12 @@ const getFeed = async (investorId, { cursor, limit = FEED_PAGE_SIZE } = {}) => {
     ];
   }
 
-                                                                        
+
   const normalLimit = limit - boostedSection.length;
 
-                                                                              
-                                                                           
-                                                                   
+
+
+
   let videos;
   if (normalLimit > 0) {
     if (preferredIndustries.length > 0) {
@@ -414,7 +414,7 @@ const getFeed = async (investorId, { cursor, limit = FEED_PAGE_SIZE } = {}) => {
                 0,
               ],
             },
-                                                                                      
+
             effectiveBoosted: {
               $cond: [
                 {
@@ -451,7 +451,7 @@ const getFeed = async (investorId, { cursor, limit = FEED_PAGE_SIZE } = {}) => {
         { $unset: ["_founderArr", "prefMatch", "effectiveBoosted"] },
       ]);
 
-                                                                       
+
       const safeFields = ["_id", "name", "username", "avatar", "companyName", "industry", "role", "isVerified", "bio", "website", "location", "followersCount", "followingCount"];
       videos = videos
         .map((v) => ({
@@ -462,7 +462,7 @@ const getFeed = async (investorId, { cursor, limit = FEED_PAGE_SIZE } = {}) => {
         }))
         .filter((v) => v.founderId && v.founderId._id && v.founderId.name);
     } else {
-                                                
+
       videos = await Video.find(baseQuery)
         .sort({ isBoosted: -1, createdAt: -1, _id: -1 })
         .limit(normalLimit + 1)
@@ -474,19 +474,19 @@ const getFeed = async (investorId, { cursor, limit = FEED_PAGE_SIZE } = {}) => {
     videos = [];
   }
 
-                                                      
+
   const hasMore = videos.length > normalLimit;
   const normalItems = hasMore ? videos.slice(0, normalLimit) : videos;
   const items = [...boostedSection, ...normalItems];
 
-                                                                           
-                                                                           
+
+
   const lastNormal = normalItems.length > 0 ? normalItems[normalItems.length - 1] : null;
   const nextCursor = lastNormal
     ? `${new Date(lastNormal.createdAt).toISOString()}_${lastNormal._id}`
     : null;
 
-                                                                
+
   const Comment = require("../comment/comment.model");
   const videoIds = items.map((v) => v._id);
   const commentCounts = {};
@@ -507,7 +507,7 @@ const getFeed = async (investorId, { cursor, limit = FEED_PAGE_SIZE } = {}) => {
     });
   } catch {}
 
-                                                                            
+
   const enriched = enrichVideos(items, investorId).map((v) => ({
     ...v,
     type: "FOUNDER_FUNDING",
@@ -569,12 +569,12 @@ const getMatchingInvestorIntents = async (requestingUserId) => {
     const normFounderSector = normalize(founderSector);
     const normFounderStage = normalize(founderStage);
 
-    // Filter valid investor posts
+
     const activeIntents = rawIntents.filter(
       (post) => post.authorId && (post.authorId.role === "investor" || !post.authorId.role)
     );
 
-    // Sort matching ones first if founder sector/stage are known
+
     activeIntents.sort((a, b) => {
       const aSectors = (a.targetSectors || []).map(normalize);
       const aStages = (a.targetStages || []).map(normalize);
@@ -635,7 +635,7 @@ const getVideoById = async (videoId, userId) => {
     .lean();
   if (!video) throw new ApiError(404, "Video not found");
 
-                                                                 
+
   try {
     const Comment = require("../comment/comment.model");
     const realCount = await Comment.countDocuments({
@@ -646,7 +646,7 @@ const getVideoById = async (videoId, userId) => {
     });
     if (video.commentCount !== realCount) {
       video.commentCount = realCount;
-                                                                 
+
       await Video.findByIdAndUpdate(video._id, { commentCount: realCount });
     }
   } catch {}
@@ -693,7 +693,7 @@ const deleteVideo = async (videoId, founderId) => {
   }
   const video = await Video.findOne({ _id: videoId, founderId });
   if (!video) throw new ApiError(404, "Video not found");
-  
+
   if (video.videoKey) await safeDeleteFromS3(video.videoKey);
   if (video.hlsKey) await safeDeleteFromS3(video.hlsKey);
   if (video.thumbnailKey) await safeDeleteFromS3(video.thumbnailKey);
@@ -720,14 +720,14 @@ const likeVideo = async (videoId, investorId) => {
 
   let updatedVideo;
   if (liked) {
-                             
+
     updatedVideo = await Video.findByIdAndUpdate(
       videoId,
       { $pull: { likes: { $in: [uid, uidStr] } } },
       { new: true },
     );
   } else {
-                                                      
+
     updatedVideo = await Video.findByIdAndUpdate(
       videoId,
       {
@@ -738,8 +738,8 @@ const likeVideo = async (videoId, investorId) => {
     );
   }
 
-                                                                             
-                                                          
+
+
   await Promise.all([
     invalidateUserFeedCache(investorId),
     invalidateFeedCache(),
@@ -754,14 +754,14 @@ const likeVideo = async (videoId, investorId) => {
     totalLikes: total,
   };
 
-                                                                   
+
   try {
     const { getIO } = require("../../socket");
     const io = getIO();
     if (io) io.emit("pitch:engagement", payload);
   } catch {}
 
-                               
+
   if (!liked && video.founderId.toString() !== uidStr) {
     try {
       const notif = require("../notification/notification.service");
@@ -798,14 +798,14 @@ const saveVideo = async (videoId, investorId) => {
 
   let updatedVideo;
   if (saved) {
-                                                      
+
     updatedVideo = await Video.findByIdAndUpdate(
       videoId,
       { $pull: { saves: { $in: [uid, uidStr] } } },
       { new: true },
     );
   } else {
-                                                                                 
+
     updatedVideo = await Video.findByIdAndUpdate(
       videoId,
       { $addToSet: { saves: uid } },
@@ -813,8 +813,8 @@ const saveVideo = async (videoId, investorId) => {
     );
   }
 
-                                                                             
-                                                          
+
+
   await Promise.all([
     invalidateUserFeedCache(investorId),
     invalidateFeedCache(),
@@ -829,14 +829,14 @@ const saveVideo = async (videoId, investorId) => {
     totalSaves: total,
   };
 
-                                                                   
+
   try {
     const { getIO } = require("../../socket");
     const io = getIO();
     if (io) io.emit("pitch:engagement", payload);
   } catch {}
 
-                               
+
   if (!saved && video.founderId.toString() !== uidStr) {
     try {
       const notif = require("../notification/notification.service");
@@ -893,25 +893,25 @@ const logView = async (videoId, investorId, watchedSeconds = 0) => {
   );
   if (isUnique) video.uniqueViews.push(investorId);
 
-                                                                         
-                                                                           
-                                                                             
-                                                                            
-                                                                              
-                                                          
-                                                                        
-                                                                              
+
+
+
+
+
+
+
+
   let redisBuffered = false;
   try {
     const redis = getClient();
     await redis.incr(`video:views:${videoId}`);
     redisBuffered = true;
   } catch {
-                                                             
+
   }
 
   if (!redisBuffered) {
-                                         
+
     video.views = (video.views || 0) + 1;
   }
 
@@ -934,7 +934,7 @@ const getMyPitches = async (founderId) => {
   return enrichWithCommentCounts(videos, founderId);
 };
 
-                                                                       
+
 const getUserPitches = async (founderIdOrUsername, viewerId) => {
   const userService = require("../user/user.service");
   const founderId =
@@ -951,7 +951,7 @@ const getUserPitches = async (founderIdOrUsername, viewerId) => {
 };
 
 const getSavedPitches = async (investorId) => {
-                                                                       
+
   const uid = toObjectId(investorId);
 
   const videos = await Video.find({
@@ -962,12 +962,12 @@ const getSavedPitches = async (investorId) => {
     .populate("founderId", "name username avatar companyName industry isVerified")
     .lean();
 
-                                                                           
+
   const enriched = await enrichWithCommentCounts(videos, uid);
   return enriched.map((v) => ({ ...v, isSaved: true }));
 };
 
-                                                                           
+
 const enrichWithCommentCounts = async (videos, userId) => {
   if (!videos.length) return videos;
   const Comment = require("../comment/comment.model");
@@ -1022,7 +1022,7 @@ const getAnalytics = async (videoId, founderId) => {
             100,
         );
 
-                                                         
+
   let commentCount = 0;
   try {
     const Comment = require("../comment/comment.model");
@@ -1064,14 +1064,14 @@ const renewPitch = async (videoId, founderId) => {
   if (video.status === "expired") video.status = "active";
   await video.save();
   await invalidateFeedCache();
-                                                                            
+
   const lean = await Video.findById(video._id)
     .populate("founderId", "name avatar companyName isVerified")
     .lean();
   return enrichVideo(lean, founderId);
 };
 
-                                                 
+
 const getTrending = async ({ limit = 10, userId } = {}) => {
   limit = Math.min(Number(limit) || 10, 30);
   const videos = await Video.aggregate([
@@ -1140,7 +1140,7 @@ const getTrending = async ({ limit = 10, userId } = {}) => {
     },
   ]);
 
-                                                                            
+
   const enriched = enrichVideos(videos, userId);
 
   return enriched.map((v) => {
@@ -1159,7 +1159,7 @@ const getTrending = async ({ limit = 10, userId } = {}) => {
   });
 };
 
-                         
+
 const searchVideos = async ({
   q,
   industry,
@@ -1213,7 +1213,7 @@ const searchVideos = async ({
   const hasMore = videos.length > limit;
   const page = hasMore ? videos.slice(0, limit) : videos;
 
-                                                                            
+
   const enriched = enrichVideos(page, userId);
 
   return {
@@ -1233,7 +1233,7 @@ const togglePause = async (videoId, founderId) => {
   else if (video.status === "paused") video.status = "active";
   await video.save();
   await invalidateFeedCache();
-                                                                            
+
   const lean = await Video.findById(video._id)
     .populate("founderId", "name avatar companyName isVerified")
     .lean();

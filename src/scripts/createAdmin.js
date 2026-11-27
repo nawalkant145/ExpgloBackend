@@ -1,4 +1,4 @@
-                                                                                                                                                                                                                                                                                                                                                                                                                                              
+
 require("dotenv").config();
 const mongoose = require("mongoose");
 const User = require("../modules/user/user.model");
@@ -25,9 +25,9 @@ const ADMIN_USERNAME = (process.env.ADMIN_USERNAME || "expgloadmin")
     let user = await User.findOne({ email: ADMIN_EMAIL });
 
     if (user) {
-                                               
+
       user.role = "admin";
-      user.password = ADMIN_PASSWORD;                              
+      user.password = ADMIN_PASSWORD;
       user.isEmailVerified = true;
       user.isPhoneVerified = true;
       user.isVerified = true;
@@ -38,7 +38,7 @@ const ADMIN_USERNAME = (process.env.ADMIN_USERNAME || "expgloadmin")
       await user.save();
       console.log(`✅ Existing user promoted to admin: ${ADMIN_EMAIL}`);
     } else {
-                                  
+
       let username = ADMIN_USERNAME;
       if (await User.findOne({ username })) {
         username = `${ADMIN_USERNAME}_${Date.now().toString().slice(-4)}`;
@@ -48,7 +48,7 @@ const ADMIN_USERNAME = (process.env.ADMIN_USERNAME || "expgloadmin")
         name: ADMIN_NAME,
         username,
         email: ADMIN_EMAIL,
-        password: ADMIN_PASSWORD,                           
+        password: ADMIN_PASSWORD,
         role: "admin",
         isEmailVerified: true,
         isPhoneVerified: true,

@@ -13,12 +13,12 @@ const create = asyncHandler(async (req, res) => {
   res.status(201).json(new ApiResponse(201, { post }, "Post created"));
 });
 
-                                                             
+
 const createThoughts = asyncHandler(async (req, res) => {
   const post = await postService.createPost(
     req.user._id,
-    [],                        
-    { ...req.body, type: "text" },                      
+    [],
+    { ...req.body, type: "text" },
     req.user.role,
   );
   res.status(201).json(new ApiResponse(201, { post }, "Thought posted"));

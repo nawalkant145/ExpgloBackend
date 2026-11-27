@@ -9,7 +9,7 @@ const enrollmentService = require("../enrollment/enrollment.service");
 const cashfreeService = require("./cashfree.service");
 const ApiError = require("../../utils/ApiError");
 
-// Sanitize legacy null sparse fields so MongoDB index doesn't throw E11000 duplicate key error
+
 const sanitizeNullSparseFields = async () => {
   try {
     await Payment.updateMany({ razorpayPaymentId: null }, { $unset: { razorpayPaymentId: "" } });
@@ -21,9 +21,8 @@ const sanitizeNullSparseFields = async () => {
 };
 sanitizeNullSparseFields();
 
-/**
- * Creates Cashfree payment order for authenticated user
- */
+
+
 const createCourseOrder = async (user, courseId) => {
   if (!user || !user._id) {
     throw new ApiError(401, "Authentication required");
@@ -75,7 +74,7 @@ const createCourseOrder = async (user, courseId) => {
     throw new ApiError(400, "Payment amount must be at least ₹1.");
   }
 
-  // Check for recent active pending order (within 15 mins) to prevent duplicate order floods
+
   const fifteenMinsAgo = new Date(Date.now() - 15 * 60 * 1000);
   const pendingOrder = await Payment.findOne({
     userId: user._id,
@@ -147,9 +146,8 @@ const createCourseOrder = async (user, courseId) => {
   };
 };
 
-/**
- * Creates Cashfree payment order for guest checkout
- */
+
+
 const guestCreateCourseOrder = async (courseId) => {
   if (!courseId || !mongoose.Types.ObjectId.isValid(courseId)) {
     throw new ApiError(400, "Invalid course ID format.");
@@ -255,9 +253,8 @@ const guestCreateCourseOrder = async (courseId) => {
   };
 };
 
-/**
- * Marks payment captured and fulfills course enrollment (idempotent)
- */
+
+
 const fulfillSuccessfulPayment = async (orderId, paymentId, paymentMethod = "Cashfree Checkout") => {
   const payment = await Payment.findOne({
     $or: [{ orderId }, { razorpayOrderId: orderId }],
@@ -266,7 +263,7 @@ const fulfillSuccessfulPayment = async (orderId, paymentId, paymentMethod = "Cas
     throw new ApiError(404, "Payment record not found for order");
   }
 
-  // Idempotency: If already fulfilled, return existing data
+
   if (payment.status === "captured" || payment.status === "claimed") {
     if (payment.enrollmentId) {
       const enrollment = await Enrollment.findById(payment.enrollmentId);
@@ -316,7 +313,7 @@ const fulfillSuccessfulPayment = async (orderId, paymentId, paymentMethod = "Cas
 
     return { payment: updatedPayment, enrollment };
   } else {
-    // Guest purchase: Generate claimToken
+
     const claimToken = `CLAIM_${uuidv4()}`;
     updatedPayment.claimToken = claimToken;
     await updatedPayment.save();
@@ -325,9 +322,8 @@ const fulfillSuccessfulPayment = async (orderId, paymentId, paymentMethod = "Cas
   }
 };
 
-/**
- * Verifies Cashfree payment status and triggers fulfillment
- */
+
+
 const verifyAndFulfill = async (user, payload = {}) => {
   const orderId = payload.orderId || payload.order_id || payload.razorpay_order_id;
   const paymentId = payload.paymentId || payload.payment_id || payload.razorpay_payment_id || payload.cf_payment_id;
@@ -351,7 +347,7 @@ const verifyAndFulfill = async (user, payload = {}) => {
     throw new ApiError(403, "Payment order does not belong to the authenticated user");
   }
 
-  // Verify status with Cashfree PG
+
   const cfVerify = await cashfreeService.verifyPayment(orderId);
   if (!cfVerify || !cfVerify.isPaid) {
     payment.status = "failed";
@@ -371,11 +367,10 @@ const verifyAndFulfill = async (user, payload = {}) => {
   return fulfillSuccessfulPayment(orderId, effectivePaymentId, "Cashfree Checkout");
 };
 
-/**
- * Handles Cashfree and backward-compatible payment webhook events
- */
+
+
 const handleWebhook = async (rawBody, signatureHeader, timestampHeader) => {
-  // If signature verification requested
+
   if (signatureHeader && timestampHeader) {
     const isSigValid = cashfreeService.verifyWebhookSignature(rawBody, signatureHeader, timestampHeader);
     if (!isSigValid) {
@@ -452,9 +447,8 @@ const handleWebhook = async (rawBody, signatureHeader, timestampHeader) => {
   return { ok: true, eventType };
 };
 
-/**
- * Claims a guest purchase after user creates or logs into their account
- */
+
+
 const claimPurchase = async (user, claimToken) => {
   if (!user || !user._id) {
     throw new ApiError(401, "Authentication required to claim purchase");

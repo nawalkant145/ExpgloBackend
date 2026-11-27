@@ -17,7 +17,7 @@ module.exports = (io, socket) => {
         },
       );
 
-                                             
+
       const payload = {
         callId: call._id,
         callerId: socket.userId,
@@ -31,7 +31,7 @@ module.exports = (io, socket) => {
 
       io.to(receiverId.toString()).emit("incoming_call", payload);
 
-                                
+
       notif
         .send(receiverId, {
           type: "call",
@@ -42,7 +42,7 @@ module.exports = (io, socket) => {
         })
         .catch(() => {});
 
-                        
+
       setTimeout(async () => {
         try {
           const updated = await callService.markMissed(call._id);
@@ -139,7 +139,7 @@ module.exports = (io, socket) => {
   socket.on("end_call", handleEndCall);
   socket.on("call_end", handleEndCall);
 
-                                                 
+
   const handleOffer = ({ targetId, offer }) => {
     if (targetId) {
       io.to(targetId.toString()).emit("offer", { from: socket.userId, offer });

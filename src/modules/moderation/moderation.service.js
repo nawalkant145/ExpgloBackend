@@ -1,7 +1,7 @@
 const ModerationFlag = require("./moderation.model");
 const { findProfanity } = require("../../utils/profanityFilter");
 
-                                                                                                                                                   
+
 const flagIfNeeded = async ({
   contentType,
   contentId,
@@ -54,7 +54,7 @@ const countPending = async () =>
   ModerationFlag.countDocuments({ status: "pending" });
 
 const resolveFlag = async (flagId, adminId, action) => {
-                                                 
+
   const flag = await ModerationFlag.findByIdAndUpdate(
     flagId,
     { status: action, reviewedBy: adminId, reviewedAt: new Date() },

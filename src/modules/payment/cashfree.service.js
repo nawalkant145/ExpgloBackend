@@ -2,10 +2,8 @@ const axios = require("axios");
 const crypto = require("crypto");
 const ApiError = require("../../utils/ApiError");
 
-/**
- * Cashfree Payment Gateway Service (API Version: 2023-08-01)
- * Documentation: https://docs.cashfree.com/reference/pg-new-apis-endpoint
- */
+
+
 
 const getCashfreeConfig = () => {
   const appId =
@@ -48,17 +46,8 @@ const getHeaders = () => {
   };
 };
 
-/**
- * Creates an order on Cashfree PG and returns order details including payment_session_id.
- *
- * @param {Object} params
- * @param {string} params.orderId - Unique alphanumeric order ID (up to 45 chars)
- * @param {number} params.orderAmount - Amount in Rupees (e.g. 499 or 499.50)
- * @param {string} [params.orderCurrency="INR"]
- * @param {Object} params.customerDetails - { customerId, customerName, customerEmail, customerPhone }
- * @param {Object} [params.orderMeta] - { returnUrl, notifyUrl }
- * @param {string} [params.orderNote]
- */
+
+
 const createOrder = async ({
   orderId,
   orderAmount,
@@ -69,13 +58,13 @@ const createOrder = async ({
 }) => {
   const { appId, secretKey, baseUrl, isProduction } = getCashfreeConfig();
 
-  // Validate amount
+
   const amount = Number(orderAmount);
   if (isNaN(amount) || amount <= 0) {
     throw new ApiError(400, "Invalid order amount for payment");
   }
 
-  // Format customer phone (strip country code prefix for clean 10-digit if needed)
+
   const rawPhone = String(customerDetails.customerPhone || customerDetails.phone || "").replace(/\D/g, "");
   const formattedPhone = rawPhone.length >= 10 ? rawPhone.slice(-10) : "9999999999";
   const customerId = String(
@@ -92,14 +81,14 @@ const createOrder = async ({
     customerDetails.customerEmail || customerDetails.email || "customer@expglo.com"
   ).trim();
 
-  // Clean order ID: Cashfree allows letters, numbers, hyphens, and underscores up to 45 characters
+
   const cleanOrderId = String(orderId || `order_${Date.now()}`)
     .replace(/[^a-zA-Z0-9_-]/g, "_")
     .slice(0, 45);
 
   const payload = {
     order_id: cleanOrderId,
-    order_amount: Math.round(amount * 100) / 100, // Two decimal places in INR
+    order_amount: Math.round(amount * 100) / 100,
     order_currency: orderCurrency || "INR",
     customer_details: {
       customer_id: customerId,
@@ -114,7 +103,7 @@ const createOrder = async ({
     order_note: String(orderNote || "").slice(0, 200),
   };
 
-  // If Cashfree keys are not yet configured in dev environment, return a mock order session
+
   if (!appId || !secretKey) {
     console.warn(
       `[Cashfree Dev Mode] Keys missing. Generating local mock order for orderId: ${cleanOrderId}`
@@ -166,9 +155,8 @@ const createOrder = async ({
   }
 };
 
-/**
- * Fetch Order details from Cashfree
- */
+
+
 const getOrder = async (orderId) => {
   const { appId, secretKey, baseUrl } = getCashfreeConfig();
   if (!appId || !secretKey) {
@@ -190,9 +178,8 @@ const getOrder = async (orderId) => {
   }
 };
 
-/**
- * Fetch Payments list for an order from Cashfree
- */
+
+
 const getOrderPayments = async (orderId) => {
   const { appId, secretKey, baseUrl } = getCashfreeConfig();
   if (!appId || !secretKey) {
@@ -223,10 +210,8 @@ const getOrderPayments = async (orderId) => {
   }
 };
 
-/**
- * Verify payment status for an order.
- * Checks Cashfree PG to ensure a payment attempt has status === "SUCCESS" or order_status === "PAID".
- */
+
+
 const verifyPayment = async (orderId, expectedAmountRupees = null) => {
   const cleanOrderId = String(orderId || "").trim();
   if (!cleanOrderId) {
@@ -237,7 +222,7 @@ const verifyPayment = async (orderId, expectedAmountRupees = null) => {
     };
   }
 
-  // Handle mock orders
+
   if (cleanOrderId.startsWith("order_dev_") || cleanOrderId.startsWith("cf_mock_") || cleanOrderId.includes("mock")) {
     const mockId = `cf_mock_pay_${Date.now()}`;
     return {
@@ -254,7 +239,7 @@ const verifyPayment = async (orderId, expectedAmountRupees = null) => {
 
   const payments = await getOrderPayments(cleanOrderId);
 
-  // Find any successful payment attempt
+
   const successfulPayment = payments.find(
     (p) => String(p.payment_status).toUpperCase() === "SUCCESS"
   );
@@ -276,7 +261,7 @@ const verifyPayment = async (orderId, expectedAmountRupees = null) => {
     };
   }
 
-  // If no successful entry in payments array, check the order status directly
+
   const order = await getOrder(cleanOrderId).catch(() => null);
   const orderStatus = String(order?.order_status || "").toUpperCase();
 
@@ -310,10 +295,8 @@ const verifyPayment = async (orderId, expectedAmountRupees = null) => {
   };
 };
 
-/**
- * Verify Cashfree Webhook Signature
- * Cashfree computes signature as: base64(HMAC-SHA256(timestamp + rawBody, secretKey))
- */
+
+
 const verifyWebhookSignature = (rawBody, signature, timestamp) => {
   const { secretKey } = getCashfreeConfig();
   if (!secretKey || !signature || !timestamp) return false;

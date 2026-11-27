@@ -13,7 +13,7 @@ async function clean() {
     await mongoose.connect(mongoUri);
     console.log("Connected to MongoDB for mock data inspection.");
 
-                                                                 
+
     const exactMockQuery = {
       $or: [
         { email: "aisha.kamara@expglobusiness.com" },
@@ -33,7 +33,7 @@ async function clean() {
       console.log("\nNo mock seed users found in the database.");
     }
 
-                                                           
+
     const mockUserIds = mockUsers.map((u) => u._id);
     let affectedRelationshipCount = 0;
 
@@ -48,19 +48,19 @@ async function clean() {
       console.log(`Found ${affectedRelationshipCount} user record(s) with follower/following links to mock user(s).`);
     }
 
-                                
+
     if (process.env.CLEAN_MOCK_DATA !== "true") {
       console.log("\nNo data deleted.");
       console.log("Set CLEAN_MOCK_DATA=true to confirm cleanup.");
       return;
     }
 
-                                                                        
+
     let usersDeleted = 0;
     let relationshipsDeleted = 0;
 
     if (mockUserIds.length > 0) {
-                                                                                   
+
       const relResult = await User.updateMany(
         {
           $or: [
@@ -77,7 +77,7 @@ async function clean() {
       );
       relationshipsDeleted = relResult.modifiedCount || 0;
 
-                                                                         
+
       const affectedUsers = await User.find({
         _id: { $nin: mockUserIds },
       });
@@ -91,7 +91,7 @@ async function clean() {
         }
       }
 
-                                    
+
       const delResult = await User.deleteMany({ _id: { $in: mockUserIds } });
       usersDeleted = delResult.deletedCount || 0;
     }

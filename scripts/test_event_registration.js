@@ -8,7 +8,7 @@ const Event = require("../src/modules/event/event.model");
 const EventRegistration = require("../src/modules/event/eventRegistration.model");
 const razorpayService = require("../src/modules/payment/razorpay.service");
 
-// Mock Razorpay Service methods for testing verification
+
 razorpayService.verifySignature = (orderId, paymentId, signature) => {
   return signature === "valid_signature_mock";
 };
@@ -51,7 +51,7 @@ async function runVerificationTests() {
   Event.updateOne = async () => ({ modifiedCount: 1 });
   EventRegistration.countDocuments = async () => 1;
 
-  // 1. Test Pitch Performer (₹999 = 99900 paise)
+
   console.log("1. Testing Pitch Performer Pass (₹999 -> 99900 paise)...");
   const pitchReg = {
     _id: new mongoose.Types.ObjectId(),
@@ -87,7 +87,7 @@ async function runVerificationTests() {
     passesPassed = false;
   }
 
-  // 2. Test Attendee Pass (₹499 = 49900 paise)
+
   console.log("\n2. Testing Attendee Pass (₹499 -> 49900 paise)...");
   const attendeeReg = {
     _id: new mongoose.Types.ObjectId(),
@@ -123,7 +123,7 @@ async function runVerificationTests() {
     passesPassed = false;
   }
 
-  // 3. Test Investor Pass (₹1,999 = 199900 paise)
+
   console.log("\n3. Testing Investor Pass (₹1,999 -> 199900 paise)...");
   const investorReg = {
     _id: new mongoose.Types.ObjectId(),
@@ -159,7 +159,7 @@ async function runVerificationTests() {
     passesPassed = false;
   }
 
-  // 4. Test Amount Mismatch Rejection
+
   console.log("\n4. Testing Amount Mismatch Rejection...");
   process.env.RAZORPAY_KEY_ID = "mock_key";
   process.env.RAZORPAY_KEY_SECRET = "mock_secret";

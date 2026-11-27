@@ -109,16 +109,16 @@ const eventRegistrationSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-// Index for eventId + userId (non-unique to allow booking multiple tickets for the same event)
+
 eventRegistrationSchema.index({ eventId: 1, userId: 1 });
 
-// Composite indexes for efficient querying
+
 eventRegistrationSchema.index({ eventId: 1, email: 1, paymentStatus: 1 });
 eventRegistrationSchema.index({ eventId: 1, userId: 1, paymentStatus: 1 });
 
 const EventRegistration = mongoose.model("EventRegistration", eventRegistrationSchema);
 
-// Safely drop legacy unique index eventId_1_userId_1 if present in MongoDB collection
+
 EventRegistration.collection?.dropIndex("eventId_1_userId_1").catch(() => {});
 
 module.exports = EventRegistration;

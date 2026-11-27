@@ -246,18 +246,18 @@ const updateProfile = async (userId, updates) => {
     sanitized.privacyPrefs = cleanPrivacy;
   }
 
-                                                                     
-                                                                     
+
+
   if (sanitized.phone !== undefined) {
-                                             
+
     const normalizedNew = String(sanitized.phone).replace(/[\s\-()\u00A0]/g, "");
     const normalizedOld = String(currentUser.phone || "").replace(/[\s\-()\u00A0]/g, "");
     sanitized.phone = normalizedNew;
 
     if (normalizedNew !== normalizedOld) {
-                                                
+
       sanitized.isPhoneVerified = false;
-                                                                  
+
       if ((currentUser.verificationLevel || 0) > 1) {
         sanitized.verificationLevel = 1;
       }
@@ -460,7 +460,7 @@ const getPublicProfile = async (viewerId, userIdOrUsername) => {
   userObj.isVerified = !!badgeInfo.hasGreenTick;
   userObj.verifiedBadge = !!badgeInfo.hasGreenTick;
 
-                                        
+
   if (viewerId && viewerId.toString() !== targetId.toString()) {
     const startOfDay = new Date();
     startOfDay.setHours(0, 0, 0, 0);
@@ -483,7 +483,7 @@ const getProfileViewers = async (userId, { limit = 20 } = {}) => {
   limit = Math.min(Number(limit) || 20, 50);
   const ownerObjId = new mongoose.Types.ObjectId(userId);
 
-                                                                     
+
   const aggregated = await ProfileView.aggregate([
     { $match: { profileOwnerId: ownerObjId } },
     {
@@ -497,7 +497,7 @@ const getProfileViewers = async (userId, { limit = 20 } = {}) => {
 
   const allViewerIds = aggregated.map((a) => a._id);
 
-                                                                               
+
   const investorUsers = await User.find({
     _id: { $in: allViewerIds },
     role: "investor",
@@ -513,15 +513,15 @@ const getProfileViewers = async (userId, { limit = 20 } = {}) => {
   const userMap = new Map();
   investorUsers.forEach((u) => userMap.set(String(u._id), u));
 
-                                                           
+
   const investorAggregated = aggregated.filter((item) =>
     investorSet.has(String(item._id)),
   );
 
-                                                              
+
   const totalCount = investorAggregated.length;
 
-                                                    
+
   const paginatedAggregated = investorAggregated.slice(0, limit);
 
   const paginatedViewers = paginatedAggregated.map((item) => ({
@@ -569,7 +569,7 @@ const deleteAccount = async (userId) => {
   );
 };
 
-                               
+
 const search = async ({
   q,
   role,
@@ -636,7 +636,7 @@ module.exports = {
   resolveUserId,
 };
 
-                                                      
+
 async function followUser(currentUserId, targetUserIdOrUsername) {
   const targetUserId = await resolveUserId(targetUserIdOrUsername);
   if (!targetUserId) throw new ApiError(404, "User not found");
@@ -652,7 +652,7 @@ async function followUser(currentUserId, targetUserIdOrUsername) {
   );
 
   if (alreadyFollowing) {
-               
+
     const updatedTarget = await User.findByIdAndUpdate(
       targetUserId,
       { $pull: { followers: currentUserId } },
@@ -663,7 +663,7 @@ async function followUser(currentUserId, targetUserIdOrUsername) {
       { $pull: { following: targetUserId } },
       { new: true },
     );
-                                               
+
     await User.findByIdAndUpdate(targetUserId, {
       followersCount: Math.max(0, updatedTarget?.followers?.length || 0),
     });
@@ -673,7 +673,7 @@ async function followUser(currentUserId, targetUserIdOrUsername) {
 
     return { following: false, isFollowing: false };
   } else {
-             
+
     const updatedTarget = await User.findByIdAndUpdate(
       targetUserId,
       { $addToSet: { followers: currentUserId } },
@@ -684,7 +684,7 @@ async function followUser(currentUserId, targetUserIdOrUsername) {
       { $addToSet: { following: targetUserId } },
       { new: true },
     );
-                                               
+
     await User.findByIdAndUpdate(targetUserId, {
       followersCount: updatedTarget?.followers?.length || 0,
     });
@@ -692,7 +692,7 @@ async function followUser(currentUserId, targetUserIdOrUsername) {
       followingCount: updatedCurrent?.following?.length || 0,
     });
 
-                             
+
     try {
       const notifService = require("../notification/notification.service");
       const follower = await User.findById(currentUserId).select("name");

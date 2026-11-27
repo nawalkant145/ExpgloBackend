@@ -1,11 +1,11 @@
 const validator = require("validator");
 const ApiError = require("../../utils/ApiError");
 
-                                                                              
+
 
 const { parsePhoneNumber } = require("libphonenumber-js/max");
 
-                                                                                                                                                                                                                                                                                                                                                     
+
 const isValidPhone = (phone, defaultCountry = "IN") => {
   if (!phone || typeof phone !== "string") return false;
   const trimmed = phone.trim();
@@ -22,7 +22,7 @@ const isValidPhone = (phone, defaultCountry = "IN") => {
 
     if (!phoneNumber || !phoneNumber.isValid()) return false;
 
-                                                                      
+
     if (phoneNumber.country === "IN") {
       const type = phoneNumber.getType();
       if (type && type !== "MOBILE" && type !== "FIXED_LINE_OR_MOBILE") {
@@ -39,17 +39,17 @@ const isValidPhone = (phone, defaultCountry = "IN") => {
   }
 };
 
-                                                                                                                          
+
 const isValidEmail = (email) => {
   if (!email || typeof email !== "string") return false;
   const trimmed = email.trim();
   const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-  
+
   if (!emailRegex.test(trimmed) || !validator.isEmail(trimmed)) {
     return false;
   }
-  
-                                                         
+
+
   const domain = trimmed.split("@")[1]?.toLowerCase();
   const COMMON_TYPOS = [
     "gmil.com", "gamil.com", "gmal.com", "gmaill.com", "gmel.com", "gmail.con", "gmail.cm",
@@ -58,18 +58,18 @@ const isValidEmail = (email) => {
     "outlok.com", "outook.com",
     "redifmail.com"
   ];
-  
+
   if (COMMON_TYPOS.includes(domain)) {
     return false;
   }
-  
+
   return true;
 };
 
-                                                              
+
 const isValidOtp = (otp) => /^\d{6}$/.test(String(otp).trim());
 
-                                                                                                                                                                                                                                    
+
 const PASSWORD_REGEX =
   /^(?=.*[A-Z])(?=.*[a-z])(?=.*\d)(?=.*[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]).{8,}$/;
 
@@ -83,36 +83,36 @@ const validatePasswordStrength = (password, errors) => {
   }
 };
 
-                                                                              
+
 
 const validateRegister = (data) => {
   const errors = [];
   const { name, username, email, password, role, phone } = data;
 
-         
+
   if (!name || typeof name !== "string" || name.trim().length < 2) {
     errors.push("Name must be at least 2 characters");
   }
 
-             
+
   if (!username || !/^[a-zA-Z0-9_]{3,20}$/.test(username)) {
     errors.push("Username must be 3-20 characters (letters, numbers, underscore)");
   }
 
-          
+
   if (!email || !isValidEmail(String(email))) {
     errors.push("Valid email is required");
   }
 
-                          
+
   validatePasswordStrength(password, errors);
 
-         
+
   if (!role || !["founder", "investor"].includes(role)) {
     errors.push("Role must be founder or investor");
   }
 
-                                                                          
+
   const defaultCountry = data.country || "IN";
   const normalizedPhone = normalizePhone(String(phone || ""), defaultCountry);
   if (!phone || phone === "") {
@@ -126,13 +126,13 @@ const validateRegister = (data) => {
   if (errors.length) throw new ApiError(400, "Validation failed", errors);
 };
 
-                                                                              
+
 
 const validateLogin = (data) => {
   const errors = [];
   const { identifier, email, password, role } = data;
 
-                                                                        
+
   if (!identifier?.trim() && !email?.trim()) {
     errors.push("Username, email, or phone is required");
   }
@@ -148,7 +148,7 @@ const validateLogin = (data) => {
   if (errors.length) throw new ApiError(400, "Validation failed", errors);
 };
 
-                                                                              
+
 
 const validateSendPreRegisterOtp = (data) => {
   const errors = [];
@@ -161,7 +161,7 @@ const validateSendPreRegisterOtp = (data) => {
   if (errors.length) throw new ApiError(400, "Validation failed", errors);
 };
 
-                                                                              
+
 
 const validateVerifyPreRegisterOtp = (data) => {
   const errors = [];
@@ -178,7 +178,7 @@ const validateVerifyPreRegisterOtp = (data) => {
   if (errors.length) throw new ApiError(400, "Validation failed", errors);
 };
 
-                                                                              
+
 
 const validateVerifyEmailOtp = (data) => {
   const errors = [];
@@ -191,7 +191,7 @@ const validateVerifyEmailOtp = (data) => {
   if (errors.length) throw new ApiError(400, "Validation failed", errors);
 };
 
-                                                                              
+
 
 const validateSendPhoneOtp = (data) => {
   const errors = [];
@@ -208,7 +208,7 @@ const validateSendPhoneOtp = (data) => {
   if (errors.length) throw new ApiError(400, "Validation failed", errors);
 };
 
-                                                                              
+
 
 const validateVerifyPhoneOtp = (data) => {
   const errors = [];
@@ -221,7 +221,7 @@ const validateVerifyPhoneOtp = (data) => {
   if (errors.length) throw new ApiError(400, "Validation failed", errors);
 };
 
-                                                                              
+
 
 const validateForgotPassword = (data) => {
   const errors = [];
@@ -234,7 +234,7 @@ const validateForgotPassword = (data) => {
   if (errors.length) throw new ApiError(400, "Validation failed", errors);
 };
 
-                                                                              
+
 
 const validateResetPassword = (data) => {
   const errors = [];
@@ -253,7 +253,7 @@ const validateResetPassword = (data) => {
   if (errors.length) throw new ApiError(400, "Validation failed", errors);
 };
 
-                                                                              
+
 
 const validateChangePassword = (data) => {
   const errors = [];
@@ -276,9 +276,9 @@ const validateChangePassword = (data) => {
   if (errors.length) throw new ApiError(400, "Validation failed", errors);
 };
 
-                                                                              
-                                                                               
-                                                                    
+
+
+
 
 const validateInitiateSignup = (data) => {
   const errors = [];
@@ -313,9 +313,9 @@ const validateInitiateSignup = (data) => {
   if (errors.length) throw new ApiError(400, "Validation failed", errors);
 };
 
-                                                                              
 
-                                                                                                                                                                                                                                                                                                           
+
+
 const normalizePhone = (phone, defaultCountry = "IN") => {
   if (!phone || typeof phone !== "string") return null;
   const trimmed = phone.trim();

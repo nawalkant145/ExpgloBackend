@@ -3,7 +3,7 @@ const ApiResponse = require("../../utils/ApiResponse");
 const ApiError = require("../../utils/ApiError");
 const { generateUploadPresignedUrl } = require("../../config/aws");
 
-                                                                                       
+
 const getUploadPresignedUrl = asyncHandler(async (req, res) => {
   const { uploadType, fileName, contentType } = req.body;
 

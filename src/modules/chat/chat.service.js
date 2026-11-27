@@ -26,8 +26,8 @@ function isParticipant(chat, userId) {
   return false;
 }
 
-                                                                                     
-                                                              
+
+
 const startChat = async (initiatorId, targetId) => {
   if (!targetId) {
     throw new ApiError(400, "targetId required");
@@ -38,7 +38,7 @@ const startChat = async (initiatorId, targetId) => {
     throw new ApiError(404, "Target user not found");
   }
 
-                              
+
   if (initiatorId.toString() === resolvedTargetId.toString()) {
     throw new ApiError(400, "Cannot chat with yourself");
   }
@@ -66,7 +66,7 @@ const startChat = async (initiatorId, targetId) => {
     throw new ApiError(403, "You cannot message this user");
   }
 
-                                                                  
+
   let founderId, investorId;
   if (initiator.role === "founder" && target.role !== "founder") {
     founderId = initiator._id;
@@ -75,13 +75,13 @@ const startChat = async (initiatorId, targetId) => {
     founderId = target._id;
     investorId = initiator._id;
   } else {
-                                                                                        
+
     const sorted = [initiator._id.toString(), target._id.toString()].sort();
     founderId = sorted[0];
     investorId = sorted[1];
   }
 
-                                                                                        
+
   if (target.role === "founder") {
     const hasLiked = await Video.exists({
       founderId: target._id,
@@ -106,7 +106,7 @@ const startChat = async (initiatorId, targetId) => {
     }
   }
 
-                                                                                             
+
   let chat = await Chat.findOne({
     $or: [
       { participants: { $all: [initiatorId, resolvedTargetId] } },
@@ -116,33 +116,10 @@ const startChat = async (initiatorId, targetId) => {
     isActive: { $ne: false },
   });
 
-                                                                           
-  // Subscription check for investor chat quota - commented out
-  /*
-  if (initiator.role !== "founder" && !initiator.isProActive()) {
-    if (
-      !initiator.chatQuotaResetAt ||
-      new Date(initiator.chatQuotaResetAt) <= new Date()
-    ) {
-      initiator.freeChatsUsedThisMonth = 0;
-      initiator.chatQuotaResetAt = nextMonthStart();
-      await initiator.save({ validateBeforeSave: false });
-    }
 
-    if (!chat && (initiator.freeChatsUsedThisMonth || 0) >= FREE_CHATS_PER_MONTH) {
-      throw new ApiError(
-        403,
-        "You've used your free chat for this month. Upgrade to Pro for unlimited conversations.",
-      );
-    }
 
-    if (!chat) {
-      initiator.freeChatsUsedThisMonth =
-        (initiator.freeChatsUsedThisMonth || 0) + 1;
-      await initiator.save({ validateBeforeSave: false });
-    }
-  }
-  */
+
+
 
   if (!chat) {
     chat = await Chat.create({
@@ -151,7 +128,7 @@ const startChat = async (initiatorId, targetId) => {
       investorId,
     });
   } else {
-                                                                    
+
     const partStrs = (chat.participants || []).map((id) => id.toString());
     if (
       !partStrs.includes(founderId.toString()) ||
@@ -162,7 +139,7 @@ const startChat = async (initiatorId, targetId) => {
     }
   }
 
-                                                                                   
+
   const populated = await Chat.findById(chat._id)
     .populate(
       "founderId",
@@ -255,7 +232,7 @@ const getMessages = async (chatId, userId, { cursor, limit = 30 } = {}) => {
   const hasMore = messages.length > limit;
   const items = (hasMore ? messages.slice(0, limit) : messages).reverse();
 
-                                                      
+
   items.forEach((m) => {
     if (!m.message) m.message = m.text || "";
     if (!m.text) m.text = m.message || "";
@@ -362,7 +339,7 @@ const sendMessage = async ({
   }
   await chat.save();
 
-  // Send Notification to Recipient
+
   try {
     const notifService = require("../notification/notification.service");
     const User = require("../user/user.model");

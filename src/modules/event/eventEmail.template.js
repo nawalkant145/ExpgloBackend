@@ -1,6 +1,5 @@
-/**
- * Generates HTML email template for Event Registration Confirmation and Payment Receipt.
- */
+
+
 const generateEventRegistrationEmailHtml = ({
   registrationId,
   fullName,
@@ -37,7 +36,7 @@ const generateEventRegistrationEmailHtml = ({
 </head>
 <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f3f4f6; margin: 0; padding: 24px; color: #111827;">
   <div style="max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e5e7eb; border-radius: 16px; padding: 36px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);">
-    
+
     <!-- Header -->
     <div style="text-align: center; border-bottom: 2px solid #ecfdf5; padding-bottom: 24px; margin-bottom: 24px;">
       <div style="display: inline-block; background-color: #d1fae5; color: #065f46; font-size: 13px; font-weight: 700; padding: 6px 16px; border-radius: 9999px; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px;">
@@ -134,7 +133,7 @@ const generateEventRegistrationEmailHtml = ({
     </p>
 
     <hr style="border: none; border-top: 1px solid #f3f4f6; margin: 24px 0;" />
-    
+
     <p style="font-size: 12px; color: #9ca3af; text-align: center; margin: 0;">
       © ${new Date().getFullYear()} EXPGLO FUND. All rights reserved.
     </p>

@@ -21,7 +21,7 @@ const createPost = async (userId, files, body, userRole) => {
   }
   const dailyLimit = settings.maxPostsPerDay || MAX_POSTS_PER_DAY;
 
-                      
+
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const count = await Post.countDocuments({
@@ -43,7 +43,7 @@ const createPost = async (userId, files, body, userRole) => {
     validityDays,
   } = body;
 
-                                                                                             
+
   const hasBodyImages =
     (Array.isArray(body.images) && body.images.length > 0) ||
     (Array.isArray(body.imageKeys) && body.imageKeys.length > 0) ||
@@ -76,7 +76,7 @@ const createPost = async (userId, files, body, userRole) => {
         throw new ApiError(400, "At least one target stage is required");
       }
 
-      // Deactivate / replace previous active investment intent for this investor
+
       await Post.updateMany(
         { authorId: userId, type: { $in: ["investment_intent", "intent"] }, isDeleted: false },
         { $set: { isDeleted: true } }
@@ -178,7 +178,7 @@ const createPost = async (userId, files, body, userRole) => {
     validUntil: validUntilDate,
   });
 
-                                                           
+
   try {
     const moderation = require("../moderation/moderation.service");
     moderation
@@ -202,7 +202,7 @@ const createPost = async (userId, files, body, userRole) => {
   return post.toObject();
 };
 
-                                                                         
+
 
 const getFeed = async (userId, { cursor, limit = 20 }) => {
   const activeUsers = await User.find({ isActive: true }).distinct("_id");
@@ -279,7 +279,7 @@ const updatePost = async (postId, userId, body) => {
     ).map((h) => h.trim().replace(/^#/, ""));
   }
   await post.save();
-                                                                         
+
   const fresh = await Post.findById(post._id)
     .populate("authorId", "name username avatar role companyName isVerified")
     .lean();
@@ -312,7 +312,7 @@ const likePost = async (postId, userId) => {
     );
   }
 
-                                                                         
+
   if (!liked && post.authorId && post.authorId.toString() !== uidStr) {
     try {
       const notif = require("../notification/notification.service");
@@ -337,7 +337,7 @@ const likePost = async (postId, userId) => {
     totalLikes: total,
   };
 
-                                                                   
+
   try {
     const { getIO } = require("../../socket");
     const io = getIO();
@@ -381,7 +381,7 @@ const savePost = async (postId, userId) => {
     );
   }
 
-                                                                         
+
   if (!saved && post.authorId && post.authorId.toString() !== uidStr) {
     try {
       const notif = require("../notification/notification.service");
@@ -406,7 +406,7 @@ const savePost = async (postId, userId) => {
     totalSaves: total,
   };
 
-                                                                   
+
   try {
     const { getIO } = require("../../socket");
     const io = getIO();
@@ -425,7 +425,7 @@ const savePost = async (postId, userId) => {
 };
 
 const getSavedPosts = async (userId) => {
-                                                                       
+
   const uid = toObjectId(userId);
 
   const posts = await Post.find({ saves: uid, isDeleted: false })
@@ -434,7 +434,7 @@ const getSavedPosts = async (userId) => {
     .lean();
 
   const enriched = enrichPosts(posts, userId);
-                                                          
+
   return enriched.map((p) => ({ ...p, isSaved: true }));
 };
 

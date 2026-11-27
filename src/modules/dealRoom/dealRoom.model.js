@@ -23,13 +23,13 @@ const dealRoomSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "Video",
     },
-    
-                      
-    fundingAmount: { type: Number, default: 0 },       
-    proposedValuation: { type: Number, default: 0 },       
-    equityPercentage: { type: Number, default: 0 },     
 
-                                    
+
+    fundingAmount: { type: Number, default: 0 },
+    proposedValuation: { type: Number, default: 0 },
+    equityPercentage: { type: Number, default: 0 },
+
+
     stage: {
       type: String,
       enum: [
@@ -45,7 +45,7 @@ const dealRoomSchema = new mongoose.Schema(
       index: true,
     },
 
-                                          
+
     documents: [
       {
         category: {
@@ -67,7 +67,7 @@ const dealRoomSchema = new mongoose.Schema(
       },
     ],
 
-                                    
+
     checklist: [
       {
         key: { type: String, required: true },
@@ -87,7 +87,7 @@ const dealRoomSchema = new mongoose.Schema(
       },
     ],
 
-                                            
+
     reviewStatus: {
       caCsStatus: {
         type: String,
@@ -107,14 +107,14 @@ const dealRoomSchema = new mongoose.Schema(
       lawyerReviewedAt: { type: Date },
     },
 
-                              
+
     eSignStatus: {
       type: String,
       enum: ["draft", "sent", "partially_signed", "fully_signed"],
       default: "draft",
     },
 
-                                 
+
     requestedBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
@@ -126,7 +126,7 @@ const dealRoomSchema = new mongoose.Schema(
       index: true,
     },
 
-                          
+
     status: {
       type: String,
       enum: ["pending_acceptance", "active", "declined", "on_hold", "closed_successfully", "cancelled"],

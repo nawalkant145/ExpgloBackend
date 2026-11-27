@@ -14,7 +14,7 @@ const paymentSchema = new mongoose.Schema(
       required: true,
       index: true,
     },
-    // Primary Cashfree order ID & legacy alias
+
     orderId: {
       type: String,
       required: true,

@@ -1,6 +1,6 @@
 const digilockerConfig = require("../config/digilocker.config");
 
-                                                                                       
+
 const normalizeName = (name = "") =>
   name
     .toString()
@@ -9,7 +9,7 @@ const normalizeName = (name = "") =>
     .replace(/[.,'’-]/g, "")
     .replace(/\s+/g, " ");
 
-                                                                          
+
 const normalizeDob = (dob) => {
   if (!dob) return "";
   const d = new Date(dob);
@@ -17,7 +17,7 @@ const normalizeDob = (dob) => {
   return d.toISOString().slice(0, 10);
 };
 
-                                                 
+
 const jaro = (a, b) => {
   if (a === b) return 1;
   const aLen = a.length;
@@ -55,7 +55,7 @@ const jaro = (a, b) => {
   return (matches / aLen + matches / bLen + (matches - transpositions) / matches) / 3;
 };
 
-                                                                        
+
 const jaroWinkler = (a, b, prefixScale = 0.1) => {
   const jaroScore = jaro(a, b);
   let prefixLen = 0;
@@ -67,7 +67,7 @@ const jaroWinkler = (a, b, prefixScale = 0.1) => {
   return jaroScore + prefixLen * prefixScale * (1 - jaroScore);
 };
 
-                                                                                                                                                                                                                               
+
 const matchIdentity = ({ accountName, accountDob, digilockerName, digilockerDob }) => {
   const normAccountName = normalizeName(accountName);
   const normDigilockerName = normalizeName(digilockerName);

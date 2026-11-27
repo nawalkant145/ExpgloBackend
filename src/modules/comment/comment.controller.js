@@ -7,7 +7,7 @@ const Post = require("../post/post.model");
 
 const create = asyncHandler(async (req, res) => {
   const comment = await commentService.create(req.user._id, req.body);
-                                                                            
+
   try {
     const Comment = require("./comment.model");
     const parentId = req.body.parentId || comment.parentId;
@@ -29,7 +29,7 @@ const create = asyncHandler(async (req, res) => {
       ""
     ).toString();
 
-    // 1. Notify Parent Comment Author (if reply and not self-reply)
+
     if (parentId && parentComment) {
       if (parentComment.userId.toString() !== req.user._id.toString()) {
         notif
@@ -48,7 +48,7 @@ const create = asyncHandler(async (req, res) => {
       }
     }
 
-    // 2. Notify Pitch Owner (if not commenter and not already notified as parent author)
+
     if (videoIdStr) {
       const video = await Video.findById(videoIdStr);
       if (
@@ -72,7 +72,7 @@ const create = asyncHandler(async (req, res) => {
           .catch(() => {});
       }
     } else if (postIdStr) {
-      // 3. Notify Post Author (if not commenter and not already notified as parent author)
+
       const post = await Post.findById(postIdStr);
       if (
         post &&

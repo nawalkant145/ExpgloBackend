@@ -13,7 +13,7 @@ const postSchema = new mongoose.Schema(
       enum: ["images", "text", "investment_intent", "intent"],
       default: "images",
     },
-    images: [{ type: String }],                           
+    images: [{ type: String }],
     imageKeys: [{ type: String }],
     caption: { type: String, default: "", maxlength: 2200 },
     link: { type: String, default: "" },

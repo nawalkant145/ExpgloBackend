@@ -1,10 +1,10 @@
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         
+
 
 const mongoose = require("mongoose");
 
-                                                                               
 
-                                                                                                                                                                                                                       
+
+
 const toObjectId = (id) => {
   if (!id) return id;
   if (id instanceof mongoose.Types.ObjectId) return id;
@@ -13,7 +13,7 @@ const toObjectId = (id) => {
     : id;
 };
 
-                                                                                                                                                 
+
 const userInArray = (arr, userId) => {
   if (!arr || !arr.length || !userId) return false;
   const target = userId.toString();
@@ -24,9 +24,9 @@ const userInArray = (arr, userId) => {
   });
 };
 
-                                                                               
 
-                                                                                                                                                                         
+
+
 const enrichPost = (post, viewerId) => {
   if (!post) return post;
   return {
@@ -38,15 +38,15 @@ const enrichPost = (post, viewerId) => {
   };
 };
 
-                                             
+
 const enrichPosts = (posts, viewerId) => {
   if (!posts || !posts.length) return posts || [];
   return posts.map((p) => enrichPost(p, viewerId));
 };
 
-                                                                               
 
-                                                                                                                                                                                                                        
+
+
 const enrichVideo = (video, viewerId) => {
   if (!video) return video;
   return {
@@ -58,14 +58,14 @@ const enrichVideo = (video, viewerId) => {
   };
 };
 
-                                              
+
 const enrichVideos = (videos, viewerId) => {
   if (!videos || !videos.length) return videos || [];
   return videos.map((v) => enrichVideo(v, viewerId));
 };
-                                                                               
 
-                                                                                                                                    
+
+
 const enrichComment = (comment, viewerId) => {
   if (!comment) return comment;
   return {
@@ -76,7 +76,7 @@ const enrichComment = (comment, viewerId) => {
   };
 };
 
-                                                
+
 const enrichComments = (comments, viewerId) => {
   if (!comments || !comments.length) return comments || [];
   return comments.map((c) => enrichComment(c, viewerId));

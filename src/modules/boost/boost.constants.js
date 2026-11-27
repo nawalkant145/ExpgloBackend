@@ -1,6 +1,6 @@
-                                                 
-                                                                        
-                                                     
+
+
+
 const BOOST_TIERS = {
   mini: {
     id: "mini",

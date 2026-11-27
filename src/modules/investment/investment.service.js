@@ -27,7 +27,7 @@ const expressInterest = async (
     throw new ApiError(403, "Verify your phone before expressing interest");
   }
 
-                                                                                           
+
   let isNewInvestment = false;
   let inv = await Investment.findOne({
     founderId: resolvedFounderId,
@@ -36,7 +36,7 @@ const expressInterest = async (
   });
 
   if (inv) {
-    // Investment already exists — update fields only
+
     if (inv.status === "paid" || inv.stage === "completed") {
       throw new ApiError(409, "You have already invested in this startup.", {
         investmentId: inv._id.toString(),
@@ -44,13 +44,13 @@ const expressInterest = async (
       });
     }
 
-    // Update fields if provided
+
     if (amount !== undefined) inv.amount = amount;
     if (equity !== undefined) inv.equity = equity;
     if (terms !== undefined) inv.terms = terms;
     await inv.save();
   } else {
-    // Brand-new investment record
+
     isNewInvestment = true;
     try {
       inv = await Investment.create({
@@ -116,7 +116,7 @@ const expressInterest = async (
   });
 
 
-  // Send notification to Founder and confirmation to Investor for brand-new interest expressions
+
   if (isNewInvestment) {
     try {
       const notif = require("../notification/notification.service");
@@ -183,7 +183,7 @@ const updateStage = async (investmentId, userId, stage) => {
   inv.stage = stage;
   await inv.save();
 
-                           
+
   if (oldStage !== stage) {
     try {
       const notif = require("../notification/notification.service");
@@ -227,7 +227,7 @@ const createPaymentOrder = async (investmentId, userId) => {
     throw new ApiError(400, "Investment amount must be set");
   }
 
-  // Determine amount in Rupees safely (Cashfree expects Rupees)
+
   let amountInRupees;
   if (inv.amount > 100000 && Number.isInteger(inv.amount)) {
     amountInRupees = inv.amount / 100;
@@ -270,7 +270,7 @@ const createPaymentOrder = async (investmentId, userId) => {
   };
 };
 
-                                                             
+
 const verifyPayment = async (payload = {}) => {
   const {
     investmentId,
@@ -328,19 +328,19 @@ const verifyPayment = async (payload = {}) => {
     stage: finalInv.stage,
   });
 
-                                 
+
   await User.findByIdAndUpdate(finalInv.investorId, {
     $inc: { totalInvested: finalInv.amount },
   });
 
-                                           
+
   try {
     const Notification = require("../notification/notification.model");
     const notif = require("../notification/notification.service");
     const investor = await User.findById(finalInv.investorId).select("name avatar");
     const founder = await User.findById(finalInv.founderId).select("name avatar");
 
-                                                                         
+
     const existingNotif = await Notification.findOne({
       userId: finalInv.founderId,
       type: "investment",
@@ -384,7 +384,7 @@ const verifyPayment = async (payload = {}) => {
       });
     }
 
-                           
+
     notif
       .send(finalInv.investorId, {
         type: "investment",
@@ -402,8 +402,8 @@ const verifyPayment = async (payload = {}) => {
   return finalInv;
 };
 
-                                                   
-                                                       
+
+
 const handleWebhook = async (rawBody, signatureHeader) => {
   const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
   if (!secret) {
@@ -446,7 +446,7 @@ const handleWebhook = async (rawBody, signatureHeader) => {
           $inc: { totalInvested: inv.amount },
         });
 
-                                                         
+
         try {
           const notif = require("../notification/notification.service");
           const investor = await User.findById(inv.investorId).select("name avatar");

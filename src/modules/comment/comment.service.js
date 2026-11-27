@@ -8,7 +8,7 @@ const { cleanText } = require("../../utils/profanityFilter");
 const settingsService = require("../settings/settings.service");
 const { toObjectId, enrichComment, enrichComments } = require("../../utils/engagement");
 
-                                                                       
+
 const invalidateFeedCache = async () => {
   try {
     const redis = getClient();
@@ -17,7 +17,7 @@ const invalidateFeedCache = async () => {
   } catch {}
 };
 
-                                                                 
+
 const syncTargetCommentCount = async ({ videoId, postId, parentId }) => {
   let replyCount = 0;
   let commentCount = 0;
@@ -64,7 +64,7 @@ const create = async (userId, { videoId, postId, text, parentId }) => {
     throw new ApiError(400, "Invalid post ID");
   }
 
-                                       
+
   if (videoId) {
     const video = await Video.findById(videoId);
     if (!video) throw new ApiError(404, "Video not found");
@@ -85,7 +85,7 @@ const create = async (userId, { videoId, postId, text, parentId }) => {
     if (!parent || !sameTarget) {
       throw new ApiError(404, "Parent comment not found");
     }
-    // If replying to a reply, traverse up to the top-level root comment
+
     while (parent && parent.parentId) {
       targetParentId = parent.parentId;
       parent = await Comment.findById(parent.parentId);
@@ -110,7 +110,7 @@ const create = async (userId, { videoId, postId, text, parentId }) => {
     parentId: targetParentId,
   });
 
-                                                                  
+
   try {
     const moderation = require("../moderation/moderation.service");
     moderation
@@ -130,7 +130,7 @@ const create = async (userId, { videoId, postId, text, parentId }) => {
   );
   const enrichedComment = enrichComment(populated.toObject(), userId);
 
-                                                                  
+
   try {
     const { getIO } = require("../../socket");
     const io = getIO();
@@ -174,7 +174,7 @@ const list = async (
     return { comments: [], nextCursor: null, hasMore: false };
   }
 
-                                                                 
+
   let normalizedParentId = null;
   if (
     parentId &&
@@ -232,7 +232,7 @@ const update = async (commentId, userId, text) => {
   );
   const enrichedComment = enrichComment(populated.toObject(), userId);
 
-                                                           
+
   try {
     const { getIO } = require("../../socket");
     const io = getIO();
@@ -293,12 +293,12 @@ const remove = async (commentId, userId) => {
     throw new ApiError(403, "Not authorized to delete this comment");
   }
 
-                               
+
   comment.isDeleted = true;
   comment.text = "[deleted]";
   await comment.save();
 
-                                                    
+
   if (!parentId) {
     await Comment.updateMany(
       { parentId: comment._id },
@@ -312,7 +312,7 @@ const remove = async (commentId, userId) => {
     parentId,
   });
 
-                                                               
+
   try {
     const { getIO } = require("../../socket");
     const io = getIO();
@@ -374,7 +374,7 @@ const like = async (commentId, userId) => {
     count: total,
   };
 
-                                                           
+
   try {
     const { getIO } = require("../../socket");
     const io = getIO();
@@ -386,7 +386,7 @@ const like = async (commentId, userId) => {
   return result;
 };
 
-        
+
 const adminHide = async (commentId) => {
   const c = await Comment.findByIdAndUpdate(
     commentId,

@@ -5,7 +5,7 @@ const { authenticate } = require("../../middlewares/auth.middleware");
 const { authorize } = require("../../middlewares/role.middleware");
 const { uploadCourseMedia } = require("../../middlewares/upload.middleware");
 
-                                                                        
+
 const optionalAuthenticate = (req, res, next) => {
   if (req.headers.authorization && req.headers.authorization.startsWith("Bearer")) {
     return authenticate(req, res, next);
@@ -13,27 +13,27 @@ const optionalAuthenticate = (req, res, next) => {
   next();
 };
 
-                                                                
-                          
-                                                                
 
-                                                             
+
+
+
+
 router.get("/", c.getPublishedCourses);
 
-                                                                                                  
+
 router.post("/send-receipt", c.sendCourseReceipt);
 
-                                                                
-                                                
-                                                                
 
-                                                                       
+
+
+
+
 router.get("/admin-courses", authenticate, authorize("admin"), c.getAdminCourses);
 
-                                                       
+
 router.get("/my-courses", authenticate, authorize("admin"), c.getAdminCourses);
 
-                                                    
+
 router.post(
   "/",
   authenticate,
@@ -45,7 +45,7 @@ router.post(
   c.createCourse
 );
 
-                                                                     
+
 router.put(
   "/:id",
   authenticate,
@@ -57,10 +57,10 @@ router.put(
   c.updateCourse
 );
 
-                                                      
+
 router.delete("/:id", authenticate, authorize("admin"), c.deleteCourse);
 
-                                                                          
+
 router.post(
   "/:id/lesson",
   authenticate,
@@ -73,7 +73,7 @@ router.post(
   c.addLesson
 );
 
-                                                                                    
+
 router.put(
   "/:id/lesson/:lessonId",
   authenticate,
@@ -86,7 +86,7 @@ router.put(
   c.updateLesson
 );
 
-                                                                                   
+
 router.delete(
   "/:id/lesson/:lessonId",
   authenticate,
@@ -94,7 +94,7 @@ router.delete(
   c.deleteLesson
 );
 
-                                                                                                                                  
+
 router.get("/:id", optionalAuthenticate, c.getCourseById);
 
 module.exports = router;

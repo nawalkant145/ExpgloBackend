@@ -11,7 +11,7 @@ const path = require("path");
 const { verifyS3Object, s3UrlToKey } = require("../../config/aws");
 
 
-                                                  
+
 const getVerificationStatus = async (userId) => {
   const user = await User.findById(userId);
   if (!user) throw new ApiError(404, "User not found");
@@ -23,7 +23,7 @@ const getVerificationStatus = async (userId) => {
     RiskAssessment.findOne({ userId }).sort({ createdAt: -1 }),
   ]);
 
-                                                       
+
   user.recomputeVerificationLevel();
 
   return {
@@ -94,7 +94,7 @@ const generateReferenceId = () => {
   return `KYC-${dateStr}-${rand}`;
 };
 
-                                                                                      
+
 const submitPersonalKyc = async (userId, body = {}) => {
   const user = await User.findById(userId);
   if (!user) throw new ApiError(404, "User not found");
@@ -120,7 +120,7 @@ const submitPersonalKyc = async (userId, body = {}) => {
     );
   }
 
-                                                                                                  
+
   await verifyS3Object(documentFrontKey, "kyc", userId);
   if (documentBackKey) await verifyS3Object(documentBackKey, "kyc", userId);
   await verifyS3Object(selfieKey, "kyc", userId);
@@ -129,7 +129,7 @@ const submitPersonalKyc = async (userId, body = {}) => {
     ? crypto.createHash("sha256").update(documentNumber.trim().toUpperCase()).digest("hex")
     : "";
 
-                                                       
+
   if (docHash) {
     const existing = await KYC.findOne({ documentNumberHash: docHash, userId: { $ne: userId } });
     if (existing) {
@@ -183,7 +183,7 @@ const submitPersonalKyc = async (userId, body = {}) => {
   return kyc;
 };
 
-                                                                                 
+
 const resubmitPersonalKyc = async (userId, body = {}) => {
   const user = await User.findById(userId);
   if (!user) throw new ApiError(404, "User not found");
@@ -209,7 +209,7 @@ const resubmitPersonalKyc = async (userId, body = {}) => {
     );
   }
 
-                                                                                                  
+
   await verifyS3Object(documentFrontKey, "kyc", userId);
   if (documentBackKey) await verifyS3Object(documentBackKey, "kyc", userId);
   await verifyS3Object(selfieKey, "kyc", userId);
@@ -262,7 +262,7 @@ const resubmitPersonalKyc = async (userId, body = {}) => {
   return kyc;
 };
 
-                                     
+
 const getKycById = async (id) => {
   const kyc = await KYC.findById(id)
     .populate("userId", "name email role phone avatar companyName verificationLevel")
@@ -271,7 +271,7 @@ const getKycById = async (id) => {
   return kyc;
 };
 
-                                                  
+
 const submitCompanyKyc = async (userId, body = {}) => {
   const user = await User.findById(userId);
   if (!user) throw new ApiError(404, "User not found");
@@ -296,7 +296,7 @@ const submitCompanyKyc = async (userId, body = {}) => {
     );
   }
 
-                                                                                               
+
   const certType = registrationCertificateKey.includes("uploads/company/") ? "company" : "document";
   await verifyS3Object(registrationCertificateKey, certType, userId);
 
@@ -324,7 +324,7 @@ const submitCompanyKyc = async (userId, body = {}) => {
   return company;
 };
 
-                                                          
+
 const submitInvestmentKyc = async (userId, { addressProof, bankAccount, incomeProofUrl, netWorthDeclaration }) => {
   const user = await User.findById(userId);
   if (!user) throw new ApiError(404, "User not found");
@@ -357,24 +357,24 @@ const submitInvestmentKyc = async (userId, { addressProof, bankAccount, incomePr
   return investorKyc;
 };
 
-                                                                               
-                                        
-                                                                               
 
-                                                
-                                                                                    
-                                                                                        
+
+
+
+
+
+
 const initiateDigilockerVerification = async (userId, { signupSessionId } = {}) => {
   if (signupSessionId) {
-                                                                               
+
     const signupSessionService = require("../auth/signupSession.service");
     const session = await signupSessionService.getSession(signupSessionId);
-                                                                           
+
     const { url, state } = digilockerService.getAuthorizationUrl(null, { signupSessionId });
     return { redirectUrl: url, state };
   }
 
-                                                                        
+
   const user = await User.findById(userId);
 
 
@@ -385,8 +385,8 @@ const initiateDigilockerVerification = async (userId, { signupSessionId } = {}) 
   await KYC.create({
     userId,
     referenceId: generateReferenceId(),
-    documentType: "aadhar",                                                         
-    documentFront: "digilocker-pending",                                                      
+    documentType: "aadhar",
+    documentFront: "digilocker-pending",
     selfie: "digilocker-pending",
     verificationStatus: "under_review",
     verificationMethod: "digilocker",
@@ -401,17 +401,17 @@ const initiateDigilockerVerification = async (userId, { signupSessionId } = {}) 
 };
 
 
-                                                              
+
 const handleDigilockerCallback = async ({ code, state }) => {
   if (!code) throw new ApiError(400, "Missing authorization code from DigiLocker");
 
   const statePayload = digilockerService.verifyState(state);
   const { userId, signupSessionId } = statePayload;
 
-                                                                              
-                                                  
-                                                   
-                                                      
+
+
+
+
   if (signupSessionId) {
     const signupSessionService = require("../auth/signupSession.service");
 
@@ -419,7 +419,7 @@ const handleDigilockerCallback = async ({ code, state }) => {
     try {
       tokenResponse = await digilockerService.exchangeCodeForToken(code);
     } catch (err) {
-                                                                     
+
       return { status: "failed", signupSessionId, reason: "OAuth token exchange failed" };
     }
 
@@ -431,7 +431,7 @@ const handleDigilockerCallback = async ({ code, state }) => {
       return { status: "failed", signupSessionId, reason: "No documents returned by DigiLocker" };
     }
 
-                                           
+
     let session;
     try {
       session = await signupSessionService.getSession(signupSessionId);
@@ -447,27 +447,27 @@ const handleDigilockerCallback = async ({ code, state }) => {
     });
 
     if (!match.passed) {
-                                                         
+
       return { status: "failed", signupSessionId, reason: "Identity name mismatch" };
     }
 
-                                                                
+
     try {
       const result = await signupSessionService.finalizeAccountCreation(signupSessionId, {
         kycDetails: { extractedData, documentsVerified, digilockerReference: tokenResponse.digilocker_id || "" },
       });
-                                                                                       
+
       return { status: "approved", ...result };
     } catch (err) {
-                                                                                               
+
       return { status: "failed", signupSessionId, reason: err.message };
     }
   }
 
 
 
-                                                                              
-                                                                                 
+
+
   const kyc = await KYC.findOne({ userId, verificationMethod: "digilocker" }).sort({ createdAt: -1 });
   if (!kyc) throw new ApiError(404, "No pending DigiLocker verification found for this user");
 
@@ -539,7 +539,7 @@ const handleDigilockerCallback = async ({ code, state }) => {
     return { status: "approved", kyc };
   }
 
-                                                                                          
+
   kyc.digilockerStatus = "completed";
   kyc.verificationStatus = "under_review";
   kyc.verificationResult = "manual_review_required";
@@ -553,7 +553,7 @@ const handleDigilockerCallback = async ({ code, state }) => {
 };
 
 
-                                                                          
+
 const getDigilockerStatus = async (userId) => {
   const kyc = await KYC.findOne({ userId, verificationMethod: "digilocker" }).sort({ createdAt: -1 });
   if (!kyc) throw new ApiError(404, "No DigiLocker verification found for this user");
@@ -569,7 +569,7 @@ const getDigilockerStatus = async (userId) => {
   };
 };
 
-                                                                                       
+
 const fallbackToManual = async (userId) => {
   const user = await User.findById(userId);
   if (!user) throw new ApiError(404, "User not found");

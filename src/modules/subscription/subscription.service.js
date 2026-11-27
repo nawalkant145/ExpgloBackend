@@ -104,7 +104,7 @@ const createOrder = async (userId, { planId } = {}) => {
     plan = FOUNDER_PLANS[targetPlanId];
     if (!plan) throw new ApiError(400, "Invalid founder plan selected");
   } else {
-    // Investor subscription disabled
+
     throw new ApiError(400, "Investor subscriptions are currently unavailable");
   }
 

@@ -48,20 +48,20 @@ const kycSchema = new mongoose.Schema(
       },
     ],
 
-                                                                                
+
     verificationMethod: {
       type: String,
       enum: ["manual", "digilocker"],
       default: "manual",
       index: true,
     },
-    digilockerReference: { type: String, default: "" },                                     
+    digilockerReference: { type: String, default: "" },
     digilockerStatus: {
       type: String,
       enum: ["none", "initiated", "verifying", "completed", "failed"],
       default: "none",
     },
-    documentsVerified: [{ type: String }],                           
+    documentsVerified: [{ type: String }],
     verificationResult: {
       type: String,
       enum: ["passed", "failed", "manual_review_required"],
@@ -69,7 +69,7 @@ const kycSchema = new mongoose.Schema(
     },
     manualReviewRequired: { type: Boolean, default: false },
     failureReason: { type: String, default: "" },
-    matchConfidence: { type: Number, default: 0 },                                
+    matchConfidence: { type: Number, default: 0 },
     extractedData: {
       name: { type: String, default: "" },
       dob: { type: String, default: "" },

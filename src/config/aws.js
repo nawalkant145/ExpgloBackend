@@ -14,7 +14,7 @@ let s3Client = null;
 let isStorageInitialized = false;
 let initializationError = null;
 
-                                                                  
+
 const cleanupTempFile = (filePath) => {
   if (filePath && fs.existsSync(filePath)) {
     try {
@@ -25,13 +25,13 @@ const cleanupTempFile = (filePath) => {
   }
 };
 
-                                                                                                                         
+
 const formatS3Url = (bucket, region, s3Key) => {
   const cleanKey = s3Key.startsWith("/") ? s3Key.slice(1) : s3Key;
   return `https://${bucket}.s3.${region}.amazonaws.com/${cleanKey}`;
 };
 
-                                                                                         
+
 const s3UrlToKey = (urlOrKey) => {
   if (!urlOrKey || typeof urlOrKey !== "string") return "";
   if (!urlOrKey.startsWith("http://") && !urlOrKey.startsWith("https://")) {
@@ -46,7 +46,7 @@ const s3UrlToKey = (urlOrKey) => {
   }
 };
 
-                                                                                                      
+
 const initialize = () => {
   const bucket = process.env.AWS_S3_BUCKET;
   const region = process.env.AWS_REGION;
@@ -65,8 +65,8 @@ const initialize = () => {
   }
 
   try {
-                                                                     
-                                                                                 
+
+
     const s3Config = { region };
     if (accessKeyId && secretAccessKey) {
       s3Config.credentials = {
@@ -89,12 +89,12 @@ const initialize = () => {
   }
 };
 
-                                                             
+
 const isCloudStorageEnabled = () => {
   return isStorageInitialized;
 };
 
-                                                            
+
 const getStorageStatus = () => {
   if (!isStorageInitialized) {
     return {
@@ -112,7 +112,7 @@ const getStorageStatus = () => {
   };
 };
 
-                                                                                     
+
 const getPresignedUrl = async (s3Key, expiresInSeconds = 3600) => {
   if (!isStorageInitialized) {
     throw new ApiError(500, "AWS S3 Storage service is not configured");
@@ -156,13 +156,13 @@ const UPLOAD_CONFIG = {
   kyc: {
     folder: "identity",
     allowedMimeTypes: ["image/jpeg", "image/png", "image/webp", "application/pdf"],
-    maxSizeBytes: 10 * 1024 * 1024,        
+    maxSizeBytes: 10 * 1024 * 1024,
     isPrivate: true,
   },
   avatar: {
     folder: "avatars",
     allowedMimeTypes: ["image/jpeg", "image/png", "image/webp"],
-    maxSizeBytes: 5 * 1024 * 1024,       
+    maxSizeBytes: 5 * 1024 * 1024,
     isPrivate: false,
   },
   company: {
@@ -175,7 +175,7 @@ const UPLOAD_CONFIG = {
       "application/msword",
       "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     ],
-    maxSizeBytes: 15 * 1024 * 1024,        
+    maxSizeBytes: 15 * 1024 * 1024,
     isPrivate: false,
     requiredRoles: ["founder", "admin"],
   },
@@ -189,7 +189,7 @@ const UPLOAD_CONFIG = {
       "application/msword",
       "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     ],
-    maxSizeBytes: 15 * 1024 * 1024,        
+    maxSizeBytes: 15 * 1024 * 1024,
     isPrivate: false,
   },
   pitchDeck: {
@@ -201,14 +201,14 @@ const UPLOAD_CONFIG = {
       "application/vnd.ms-powerpoint",
       "application/vnd.openxmlformats-officedocument.presentationml.presentation",
     ],
-    maxSizeBytes: 50 * 1024 * 1024,        
+    maxSizeBytes: 50 * 1024 * 1024,
     isPrivate: true,
     requiredRoles: ["founder", "admin"],
   },
   courseMedia: {
     folder: "courses",
     allowedMimeTypes: ["image/jpeg", "image/png", "image/webp", "video/mp4", "video/webm", "application/pdf"],
-    maxSizeBytes: 200 * 1024 * 1024,         
+    maxSizeBytes: 200 * 1024 * 1024,
     isPrivate: false,
     requiredRoles: ["admin"],
   },
@@ -222,7 +222,7 @@ const UPLOAD_CONFIG = {
       "video/mp4",
       "audio/mpeg",
     ],
-    maxSizeBytes: 50 * 1024 * 1024,        
+    maxSizeBytes: 50 * 1024 * 1024,
     isPrivate: false,
   },
   pitchVideo: {
@@ -253,7 +253,7 @@ const UPLOAD_CONFIG = {
   },
 };
 
-                                                                                     
+
 const generateUploadPresignedUrl = async ({
   uploadType,
   fileName,
@@ -276,7 +276,7 @@ const generateUploadPresignedUrl = async ({
     );
   }
 
-                                    
+
   if (config.requiredRoles && config.requiredRoles.length > 0) {
     const userRole = user?.role || "user";
     if (!config.requiredRoles.includes(userRole)) {
@@ -284,7 +284,7 @@ const generateUploadPresignedUrl = async ({
     }
   }
 
-                                   
+
   const cleanContentType = String(contentType).toLowerCase().trim();
   if (!config.allowedMimeTypes.includes(cleanContentType)) {
     throw new ApiError(
@@ -293,7 +293,7 @@ const generateUploadPresignedUrl = async ({
     );
   }
 
-                                                    
+
   const ext = path.extname(fileName).toLowerCase();
   const allowedExtensions = MIME_EXTENSION_MAP[cleanContentType];
   if (!ext || !allowedExtensions || !allowedExtensions.includes(ext)) {
@@ -303,14 +303,14 @@ const generateUploadPresignedUrl = async ({
     );
   }
 
-                                                     
+
   const userIdStr = user?._id ? user._id.toString() : "public";
   const baseName = path.basename(fileName, ext).replace(/[^a-zA-Z0-9_-]/g, "_");
   const uniqueKey = `uploads/${config.folder}/${userIdStr}/${crypto.randomUUID()}-${baseName}${ext}`;
 
   const bucket = process.env.AWS_S3_BUCKET;
   const region = process.env.AWS_REGION;
-  const expiresInSeconds = 900;                                    
+  const expiresInSeconds = 900;
 
   const command = new PutObjectCommand({
     Bucket: bucket,
@@ -336,7 +336,7 @@ const generateUploadPresignedUrl = async ({
   }
 };
 
-                                                                                                                             
+
 const verifyS3Object = async (s3Key, expectedUploadType = null, userId = null) => {
   if (!isStorageInitialized) {
     throw new ApiError(500, "AWS S3 Storage service is not configured");
@@ -370,7 +370,7 @@ const verifyS3Object = async (s3Key, expectedUploadType = null, userId = null) =
     }
   }
 
-                                                                                     
+
   if (userId && expectedUploadType && UPLOAD_CONFIG[expectedUploadType]) {
     const expectedFolder = UPLOAD_CONFIG[expectedUploadType].folder;
     const userIdStr = userId.toString();
@@ -397,7 +397,7 @@ const verifyS3Object = async (s3Key, expectedUploadType = null, userId = null) =
   try {
     const headData = await s3Client.send(command);
 
-                                                                                    
+
     if (expectedUploadType && UPLOAD_CONFIG[expectedUploadType]) {
       const config = UPLOAD_CONFIG[expectedUploadType];
       const actualContentType = String(headData.ContentType || "").toLowerCase().trim();
@@ -431,7 +431,7 @@ const verifyS3Object = async (s3Key, expectedUploadType = null, userId = null) =
   }
 };
 
-                                                                 
+
 const uploadToS3 = async (filePath, s3Key, isPrivate = false, options = {}) => {
   if (!isStorageInitialized) {
     console.warn("⚠️ [AWS Storage] S3 service not initialized. Using local fallback.");
@@ -487,7 +487,7 @@ const uploadToS3 = async (filePath, s3Key, isPrivate = false, options = {}) => {
   }
 };
 
-                                          
+
 const deleteFromS3 = async (s3Key) => {
   if (!isStorageInitialized || !s3Key) {
     return;
@@ -509,7 +509,7 @@ const deleteFromS3 = async (s3Key) => {
   }
 };
 
-                                                                          
+
 const safeDeleteFromS3 = async (s3Key) => {
   try {
     await deleteFromS3(s3Key);
@@ -518,7 +518,7 @@ const safeDeleteFromS3 = async (s3Key) => {
   }
 };
 
-                                                 
+
 const safeDeleteManyFromS3 = async (s3KeysArray = []) => {
   if (!Array.isArray(s3KeysArray) || s3KeysArray.length === 0) return;
   for (const keyOrUrl of s3KeysArray) {
@@ -526,7 +526,7 @@ const safeDeleteManyFromS3 = async (s3KeysArray = []) => {
   }
 };
 
-                                                          
+
 const streamFromS3 = async (s3Key) => {
   if (!isStorageInitialized) {
     throw new ApiError(500, "AWS S3 Storage service is not configured");
@@ -552,7 +552,7 @@ const streamFromS3 = async (s3Key) => {
   }
 };
 
-// Auto-initialize S3 storage client on module import
+
 initialize();
 
 module.exports = {

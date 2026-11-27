@@ -48,12 +48,12 @@ const list = async ({ actorId, action, from, to, limit = 50, cursor }) => {
   };
 };
 
-                                                  
+
 const actionTypes = async () => {
   return AuditLog.distinct("action");
 };
 
-                                    
+
 const exportCsv = async ({ actorId, action, from, to } = {}) => {
   const q = {};
   if (actorId) q.actorId = actorId;

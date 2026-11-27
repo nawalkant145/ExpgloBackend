@@ -2,7 +2,7 @@ const chatService = require("../modules/chat/chat.service");
 const notif = require("../modules/notification/notification.service");
 
 module.exports = (io, socket) => {
-                     
+
   socket.on("join_chat", async ({ chatId }) => {
     try {
       if (!chatId) return;
@@ -47,10 +47,10 @@ module.exports = (io, socket) => {
           replyTo,
         });
 
-                                                  
+
         socket.emit("message_sent", { messageId: message._id, status: "sent", message });
 
-                                                                                     
+
         io.to(chatId.toString()).emit("new_message", message);
         io.to(chatId.toString()).emit("receive_message", message);
 
@@ -64,11 +64,11 @@ module.exports = (io, socket) => {
             : (chat.founderId?._id || chat.founderId || "").toString());
 
         if (otherId) {
-          // Emit to recipient's personal user room so their TopBar updates even if they are not in the chat room
+
           io.to(otherId.toString()).emit("new_message", message);
           io.to(otherId.toString()).emit("receive_message", message);
 
-                                  
+
           io.to(otherId).emit("message_delivered", {
             messageId: message._id,
             chatId,
