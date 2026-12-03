@@ -1,6 +1,7 @@
 const crypto = require("crypto");
 const Boost = require("./boost.model");
 const Video = require("../video/video.model");
+const User = require("../user/user.model");
 const { BOOST_TIERS } = require("./boost.constants");
 const videoService = require("../video/video.service");
 const cashfreeService = require("../payment/cashfree.service");
@@ -73,6 +74,7 @@ const createOrder = async (founderId, { videoId, tier }) => {
 
   });
 
+  const founder = await User.findById(founderId).select("name fullName email phone phoneNumber").lean();
   const orderId = `boost_${boost._id.toString().slice(-6)}_${Date.now().toString(36)}`;
   const cfOrder = await cashfreeService.createOrder({
     orderId,
@@ -80,9 +82,9 @@ const createOrder = async (founderId, { videoId, tier }) => {
     orderCurrency: "INR",
     customerDetails: {
       customerId: founderId.toString(),
-      customerName: "Founder",
-      customerEmail: "founder@expglo.com",
-      customerPhone: "9999999999",
+      customerName: founder?.fullName || founder?.name || "Founder",
+      customerEmail: founder?.email || "founder@expglo.com",
+      customerPhone: founder?.phone || founder?.phoneNumber || "9999999999",
     },
     orderNote: `Pitch Boost: ${tierDef.name}`,
   });
@@ -119,21 +121,31 @@ const verifyPayment = async (payload = {}) => {
   const boost = await Boost.findById(boostId);
   if (!boost) throw new ApiError(404, "Boost not found");
 
-  const effectiveOrderId = orderId || razorpayOrderId || boost.orderId || boost.razorpayOrderId;
-  const effectivePaymentId = paymentId || razorpayPaymentId;
-
   if (boost.status === "active") {
     return boost;
   }
 
-  const cfVerify = await cashfreeService.verifyPayment(effectiveOrderId);
+  const requestedOrderId = orderId || razorpayOrderId;
+  if (boost.orderId && requestedOrderId && requestedOrderId !== boost.orderId) {
+    throw new ApiError(400, "Order ID mismatch for boost payment");
+  }
+
+  const effectiveOrderId = boost.orderId || boost.razorpayOrderId || requestedOrderId;
+  const effectivePaymentId = paymentId || razorpayPaymentId;
+  if (!effectiveOrderId) {
+    throw new ApiError(400, "Missing order ID for boost verification");
+  }
+
+  const cfVerify = await cashfreeService.verifyPayment(effectiveOrderId, boost.amount, "INR");
   if (!cfVerify || !cfVerify.isPaid) {
-    boost.status = "failed";
-    await boost.save();
+    if (cfVerify?.isTerminalFailure) {
+      boost.status = "failed";
+      await boost.save();
+    }
     throw new ApiError(400, "Cashfree payment verification failed for pitch boost");
   }
 
-  boost.cfPaymentId = effectivePaymentId || cfVerify.paymentId || `cf_boost_${Date.now()}`;
+  boost.cfPaymentId = cfVerify.paymentId || effectivePaymentId || `cf_boost_${Date.now()}`;
   boost.razorpayPaymentId = boost.cfPaymentId;
   await activateBoost(boost);
   return boost;

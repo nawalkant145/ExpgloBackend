@@ -227,21 +227,31 @@ const verifyPayment = async (payload = {}) => {
   const sub = await Subscription.findById(subscriptionId);
   if (!sub) throw new ApiError(404, "Subscription transaction not found");
 
-  const effectiveOrderId = orderId || razorpayOrderId || sub.orderId || sub.razorpayOrderId;
-  const effectivePaymentId = paymentId || razorpayPaymentId;
-
   if (sub.status === "active") {
     return sub;
   }
 
-  const cfVerify = await cashfreeService.verifyPayment(effectiveOrderId);
+  const requestedOrderId = orderId || razorpayOrderId;
+  if (sub.orderId && requestedOrderId && requestedOrderId !== sub.orderId) {
+    throw new ApiError(400, "Order ID mismatch for subscription payment");
+  }
+
+  const effectiveOrderId = sub.orderId || sub.razorpayOrderId || requestedOrderId;
+  const effectivePaymentId = paymentId || razorpayPaymentId;
+  if (!effectiveOrderId) {
+    throw new ApiError(400, "Missing order ID for subscription verification");
+  }
+
+  const cfVerify = await cashfreeService.verifyPayment(effectiveOrderId, sub.amount, "INR");
   if (!cfVerify || !cfVerify.isPaid) {
-    sub.status = "failed";
-    await sub.save();
+    if (cfVerify?.isTerminalFailure) {
+      sub.status = "failed";
+      await sub.save();
+    }
     throw new ApiError(400, "Cashfree payment verification failed for subscription");
   }
 
-  sub.cfPaymentId = effectivePaymentId || cfVerify.paymentId || `cf_sub_${Date.now()}`;
+  sub.cfPaymentId = cfVerify.paymentId || effectivePaymentId || `cf_sub_${Date.now()}`;
   sub.razorpayPaymentId = sub.cfPaymentId;
   await activate(sub);
   return sub;

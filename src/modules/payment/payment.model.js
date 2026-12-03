@@ -30,6 +30,10 @@ const paymentSchema = new mongoose.Schema(
       type: String,
       default: "",
     },
+    environment: {
+      type: String,
+      enum: ["sandbox", "production"],
+    },
     paymentId: {
       type: String,
       sparse: true,

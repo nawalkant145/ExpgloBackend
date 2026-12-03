@@ -295,14 +295,24 @@ const verifyPayment = async (payload = {}) => {
     return inv;
   }
 
-  const cfVerify = await cashfreeService.verifyPayment(effectiveOrderId || inv.orderId || inv.razorpayOrderId);
+  const targetOrderId = inv.orderId || inv.razorpayOrderId || effectiveOrderId;
+  if (inv.orderId && effectiveOrderId && effectiveOrderId !== inv.orderId) {
+    throw new ApiError(400, "Order ID mismatch for investment payment");
+  }
+
+  const expectedAmountRupees =
+    inv.amount > 100000 && Number.isInteger(inv.amount) ? inv.amount / 100 : Number(inv.amount);
+
+  const cfVerify = await cashfreeService.verifyPayment(targetOrderId, expectedAmountRupees, "INR");
   if (!cfVerify || !cfVerify.isPaid) {
-    inv.status = "failed";
-    await inv.save();
+    if (cfVerify?.isTerminalFailure) {
+      inv.status = "failed";
+      await inv.save();
+    }
     throw new ApiError(400, "Cashfree payment verification failed for investment");
   }
 
-  const confirmedPaymentId = effectivePaymentId || cfVerify.paymentId || `cf_inv_${Date.now()}`;
+  const confirmedPaymentId = cfVerify.paymentId || effectivePaymentId || `cf_inv_${Date.now()}`;
 
   const updated = await Investment.findOneAndUpdate(
     { _id: inv._id, status: { $ne: "paid" } },
@@ -404,95 +414,68 @@ const verifyPayment = async (payload = {}) => {
 
 
 
-const handleWebhook = async (rawBody, signatureHeader) => {
-  const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
-  if (!secret) {
-    throw new ApiError(500, "Razorpay webhook secret not configured");
+const handleWebhook = async (rawBody, signatureHeader, timestampHeader) => {
+  if (!signatureHeader || !timestampHeader) {
+    throw new ApiError(400, "Missing Cashfree webhook signature or timestamp");
   }
-  const expected = crypto
-    .createHmac("sha256", secret)
-    .update(rawBody)
-    .digest("hex");
-  if (expected !== signatureHeader) {
-    throw new ApiError(400, "Invalid webhook signature");
+  const isSigValid = cashfreeService.verifyWebhookSignature(
+    rawBody,
+    signatureHeader,
+    timestampHeader
+  );
+  if (!isSigValid) {
+    throw new ApiError(400, "Invalid Cashfree webhook signature");
   }
 
-  const payload = JSON.parse(rawBody.toString());
-  const event = payload.event;
+  let payload;
+  try {
+    payload =
+      typeof rawBody === "string" || Buffer.isBuffer(rawBody)
+        ? JSON.parse(rawBody.toString("utf8"))
+        : rawBody;
+  } catch {
+    throw new ApiError(400, "Malformed webhook JSON payload");
+  }
 
-  if (event === "payment.captured" || event === "order.paid") {
-    const payment = payload.payload?.payment?.entity;
-    const order = payload.payload?.order?.entity;
-    if (!payment) return { ok: true, ignored: true };
+  const event = payload.type || payload.event || "UNKNOWN";
+  const orderData = payload.data?.order || payload.payload?.order?.entity || {};
+  const paymentData = payload.data?.payment || payload.payload?.payment?.entity || {};
+  const orderId = String(orderData.order_id || paymentData.order_id || "").trim();
+  const paymentId = String(
+    paymentData.cf_payment_id || paymentData.payment_id || paymentData.id || ""
+  ).trim();
+  const paymentStatus = String(paymentData.payment_status || "").toUpperCase();
 
-    const orderId = payment.order_id;
-    const paymentId = payment.id;
-    const inv = await Investment.findOne({ razorpayOrderId: orderId });
+  const isSuccess =
+    event === "PAYMENT_SUCCESS_WEBHOOK" ||
+    event === "payment.captured" ||
+    event === "order.paid" ||
+    paymentStatus === "SUCCESS";
+
+  const isFailed =
+    event === "PAYMENT_FAILED_WEBHOOK" ||
+    event === "PAYMENT_USER_DROPPED_WEBHOOK" ||
+    event === "payment.failed" ||
+    paymentStatus === "FAILED";
+
+  if (isSuccess && orderId) {
+    const inv = await Investment.findOne({
+      $or: [{ orderId }, { razorpayOrderId: orderId }],
+    });
     if (!inv) return { ok: true, missing: true };
 
     if (inv.status !== "paid") {
-      const updated = await Investment.findOneAndUpdate(
-        { _id: inv._id, status: { $ne: "paid" } },
-        {
-          razorpayPaymentId: paymentId,
-          status: "paid",
-          stage: "completed",
-          paidAt: new Date(),
-        },
-        { new: true },
-      );
-      if (updated) {
-        await User.findByIdAndUpdate(inv.investorId, {
-          $inc: { totalInvested: inv.amount },
-        });
-
-
-        try {
-          const notif = require("../notification/notification.service");
-          const investor = await User.findById(inv.investorId).select("name avatar");
-          const founder = await User.findById(inv.founderId).select("name avatar");
-
-          notif.send(inv.founderId, {
-            type: "investment",
-            title: "New Investment Received",
-            body: `${investor?.name || "An investor"} has successfully invested ₹${inv.amount.toLocaleString(
-              "en-IN",
-            )} in your startup.`,
-            data: {
-              investmentId: inv._id.toString(),
-              investorName: investor?.name,
-              investorAvatar: investor?.avatar,
-              amount: inv.amount,
-              equity: inv.equity,
-              instrument: "Equity",
-              round: "Series A",
-              status: "paid",
-              stage: "completed",
-              transactionId: paymentId || `INVST-${inv._id.toString().slice(-6).toUpperCase()}`,
-            },
-          }).catch(() => {});
-
-          notif.send(inv.investorId, {
-            type: "investment",
-            title: "Payment successful",
-            body: `Investment of ₹${inv.amount.toLocaleString("en-IN")} to ${
-              founder?.name || "founder"
-            } completed`,
-            data: { investmentId: inv._id.toString() },
-          }).catch(() => {});
-        } catch {}
-      }
+      await verifyPayment({
+        investmentId: inv._id,
+        orderId,
+        paymentId,
+      });
     }
-  }
-
-  if (event === "payment.failed") {
-    const payment = payload.payload?.payment?.entity;
-    if (payment?.order_id) {
-      await Investment.updateOne(
-        { razorpayOrderId: payment.order_id, status: { $ne: "paid" } },
-        { status: "failed" },
-      );
-    }
+  } else if (isFailed && orderId) {
+    await Investment.updateOne(
+      { $or: [{ orderId }, { razorpayOrderId: orderId }], status: { $ne: "paid" } },
+      { status: "failed" }
+    );
   }
 
   return { ok: true, event };

@@ -605,17 +605,23 @@ const verifyAndFulfillRegistration = async (payload = {}) => {
   }
 
 
-  const cfVerify = await cashfreeService.verifyPayment(orderId);
+  const cfVerify = await cashfreeService.verifyPayment(
+    orderId,
+    registration.amount,
+    registration.currency || "INR"
+  );
   if (!cfVerify || !cfVerify.isPaid) {
-    registration.paymentStatus = "failed";
-    await registration.save();
+    if (cfVerify?.isTerminalFailure) {
+      registration.paymentStatus = "failed";
+      await registration.save();
+    }
     throw new ApiError(
       400,
       `Payment verification failed. Cashfree payment status: ${cfVerify?.orderStatus || "unknown"}`
     );
   }
 
-  const effectivePaymentId = paymentId || cfVerify.paymentId || `cf_evt_${Date.now()}`;
+  const effectivePaymentId = cfVerify.paymentId || paymentId || `cf_evt_${Date.now()}`;
 
 
   registration.paymentId = effectivePaymentId;
